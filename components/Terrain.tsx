@@ -78,7 +78,9 @@ type Model = {
   x: Float32Array;
   z: Float32Array;
   h: Float32Array;
-  phase: Float32Array;
+  /** sin and cos of each point's breathing phase, so a frame needs no per-point Math.sin */
+  sinP: Float32Array;
+  cosP: Float32Array;
   /** point indices grouped by brightness bucket */
   buckets: Uint32Array[];
   bucketAlpha: number[];
@@ -95,7 +97,8 @@ function buildModel(cols: number, rows: number, seed: number): Model {
   const x = new Float32Array(n);
   const z = new Float32Array(n);
   const h = new Float32Array(n);
-  const phase = new Float32Array(n);
+  const sinP = new Float32Array(n);
+  const cosP = new Float32Array(n);
   const bright = new Float32Array(n);
 
   // Main summit, a shoulder, two foothills, and a broad massif under everything.
@@ -137,7 +140,8 @@ function buildModel(cols: number, rows: number, seed: number): Model {
     x[i] = px;
     z[i] = pz;
     h[i] = height;
-    phase[i] = px * 1.25 + pz * 0.8;
+    sinP[i] = Math.sin(px * 1.25 + pz * 0.8);
+    cosP[i] = Math.cos(px * 1.25 + pz * 0.8);
     if (height > maxH) {
       maxH = height;
       peak = { x: px, z: pz, h: height };
@@ -169,7 +173,7 @@ function buildModel(cols: number, rows: number, seed: number): Model {
   for (let k = 0; k < n; k++) h[k] *= norm;
   peak.h *= norm;
 
-  return { n, x, z, h, phase, buckets, bucketAlpha, dust, peak };
+  return { n, x, z, h, sinP, cosP, buckets, bucketAlpha, dust, peak };
 }
 
 function cssVar(name: string, fallback: string) {
@@ -211,6 +215,8 @@ export default function Terrain({
     const ptr = { x: -1, y: -1, inside: false };
     const ease = { rot: 0, tilt: 0, lens: 0 };
 
+    let image: ImageData | null = null;
+    let pixels = new Uint32Array(0);
     let px = new Float32Array(0);
     let py = new Float32Array(0);
 
@@ -221,6 +227,8 @@ export default function Terrain({
       H = Math.max(1, Math.round(rect.height * dpr));
       canvas!.width = W;
       canvas!.height = H;
+      image = ctx!.createImageData(W, H);
+      pixels = new Uint32Array(image.data.buffer);
       const cssW = rect.width;
       const cols = Math.round(Math.min(220, Math.max(80, cssW / 6.5)));
       const rows = Math.round(cols * 0.62);
@@ -251,27 +259,43 @@ export default function Terrain({
       const sin = Math.sin(ease.rot);
       const breathe = reduced ? 0 : 0.045;
 
-      // Project every point.
+      // Project every point. sin(t·0.7 + phase) expanded so the per-point work is two multiplies.
+      const sinT = Math.sin(t * 0.7);
+      const cosT = Math.cos(t * 0.7);
       for (let k = 0; k < m.n; k++) {
         const x = m.x[k];
         const dz = m.z[k] - Z_CENTER;
         const xr = x * cos - dz * sin;
         const zr = x * sin + dz * cos + Z_CENTER;
         const depth = zr + CAM_DIST;
-        const hh = m.h[k] * grow * (1 + breathe * Math.sin(t * 0.7 + m.phase[k]));
+        const hh = m.h[k] * grow * (1 + breathe * (sinT * m.cosP[k] + cosT * m.sinP[k]));
         px[k] = cx + (xr * F) / depth;
         py[k] = horizon - ((hh - CAM_Y) * F) / depth;
       }
 
-      ctx!.clearRect(0, 0, W, H);
+      // Dots are written straight into a pixel buffer and blitted once: tens of thousands of tiny
+      // canvas rects per frame cost far more in rasterization than this loop does in JS.
+      pixels.fill(0);
+      const plot = (x: number, y: number, size: number, alpha: number) => {
+        const a = (alpha * 255) | 0;
+        if (a <= 0) return;
+        const x0 = Math.max(0, Math.floor(x));
+        const y0 = Math.max(0, Math.floor(y));
+        const x1 = Math.min(W, Math.max(x0 + 1, Math.round(x + size)));
+        const y1 = Math.min(H, Math.max(y0 + 1, Math.round(y + size)));
+        const white = ((a << 24) | 0xffffff) >>> 0;
+        for (let yy = y0; yy < y1; yy++) {
+          for (let i = yy * W + x0, end = yy * W + x1; i < end; i++) {
+            if (pixels[i] >>> 24 < a) pixels[i] = white; // overlapping dots keep the brighter one
+          }
+        }
+      };
 
       // Sky dust drifts slowly left.
-      ctx!.fillStyle = "#fff";
       const ds = Math.max(1, dpr);
       for (let d = 0; d < m.dust.length; d += 3) {
         const dx = (((m.dust[d] - t * 0.004 * (1 + m.dust[d + 2])) % 1) + 1) % 1;
-        ctx!.globalAlpha = m.dust[d + 2] * grow;
-        ctx!.fillRect(dx * W, m.dust[d + 1] * H, ds, ds);
+        plot(dx * W, m.dust[d + 1] * H, ds, m.dust[d + 2] * grow);
       }
 
       const lensR = 110 * dpr;
@@ -286,8 +310,7 @@ export default function Terrain({
 
       for (let b = 0; b < BUCKETS; b++) {
         const list = m.buckets[b];
-        ctx!.globalAlpha = m.bucketAlpha[b] * (mode === "scan" ? 0.55 : 1) * Math.min(1, grow * 1.4);
-        ctx!.beginPath();
+        const alpha = m.bucketAlpha[b] * (mode === "scan" ? 0.55 : 1) * Math.min(1, grow * 1.4);
         for (let j = 0; j < list.length; j++) {
           const k = list[j];
           const sx = px[k];
@@ -296,28 +319,19 @@ export default function Terrain({
           if (lensOn) {
             const ddx = sx - lx;
             const ddy = sy - ly;
-            const d2 = ddx * ddx + ddy * ddy;
-            if (d2 < lensR * lensR) continue; // drawn in the lens pass
+            if (ddx * ddx + ddy * ddy < lensR * lensR) continue; // drawn in the lens pass
           }
-          if (mode === "scan" && Math.abs(m.z[k] - scanZ) < 0.05) continue; // drawn in the scan pass
+          const onScan = mode === "scan" && Math.abs(m.z[k] - scanZ) < 0.05;
+          if (onScan) {
+            plot(sx, sy, baseSize * 1.5, 0.95); // the band under the sweep is drawn white-hot
+            continue;
+          }
           const depth = m.z[k] + CAM_DIST;
-          const s = Math.max(dpr * 0.9, baseSize * Math.min(1.6, 3.3 / depth));
-          ctx!.rect(sx, sy, s, s);
+          plot(sx, sy, Math.max(dpr * 0.9, baseSize * Math.min(1.6, 3.3 / depth)), alpha);
         }
-        ctx!.fill();
       }
-
-      // Scan plane: the band of points under the sweep is drawn white-hot.
-      if (mode === "scan") {
-        ctx!.globalAlpha = 0.95;
-        ctx!.beginPath();
-        for (let k = 0; k < m.n; k++) {
-          if (Math.abs(m.z[k] - scanZ) >= 0.05) continue;
-          const s = baseSize * 1.5;
-          ctx!.rect(px[k], py[k], s, s);
-        }
-        ctx!.fill();
-      }
+      ctx!.putImageData(image!, 0, 0);
+      ctx!.fillStyle = "#fff";
 
       // Lens: magnify (push dots outward) and brighten everything under the cursor.
       if (lensOn) {
@@ -399,8 +413,13 @@ export default function Terrain({
       ctx!.globalAlpha = 1;
     }
 
+    // The motion is slow (breathing, drifting dust), so 30 fps looks the same and halves the work.
+    let last = 0;
     function loop(now: number) {
-      draw(now);
+      if (now - last >= 32) {
+        last = now;
+        draw(now);
+      }
       if (visible && !document.hidden) raf = requestAnimationFrame(loop);
       else raf = 0;
     }
