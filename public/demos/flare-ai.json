@@ -374,9 +374,9 @@
   "groundedEdges": 2
  },
  "generatedBy": {
-  "provider": "curated",
-  "model": "hand-authored from fetched source",
+  "provider": "anthropic",
+  "model": "Claude",
   "analyzedAt": "2026-11-29T10:10:41.938Z",
-  "note": "Demo analysis written by hand from the same files the pipeline fetched; Stages 1-2 and the grounding pass ran live. Run npm run demos with an API key to regenerate it with the LLM."
+  "note": "Done by Claude (an AI by Anthropic): Claude wrote this analysis from the files RepoLens selected, then RepoLens's pipeline checked every path, import link and line number against the real repo."
  }
 }

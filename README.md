@@ -63,7 +63,7 @@ Ground   lib/analyzer.ts  drop unknown paths, mark import-verified edges, add mi
 
 `public/demos/*.json` hold analyses of `pmndrs/zustand`, `expressjs/express`, `shadcn-ui/taxonomy`, `aaa628/ghost-circuit-` and `aaa628/flare-ai`.
 
-**How they were made:** no LLM key was available while building, so the Stage 3 JSON in `demos-src/` was written by hand from the exact files the pipeline fetched. Stages 1–2 and the grounding pass ran live against GitHub: edge verification, line checks and code snippets are all real. Each demo says this in the inspector footer. To regenerate a demo with the model:
+**How they were made:** the Stage 3 JSON in `demos-src/` was written by Claude (an AI by Anthropic) in a Claude Code session, from the exact files the pipeline fetched, instead of by a live API call. Stages 1–2 and the grounding pass ran live against GitHub: edge verification, line checks and code snippets are all real. Each demo says this in the inspector footer. To regenerate a demo with the model:
 
 ```bash
 npm run demos -- https://github.com/pmndrs/zustand zustand            # full pipeline, needs a key
