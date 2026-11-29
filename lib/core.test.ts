@@ -72,6 +72,15 @@ test("Gemini adapter sends a clean JSON Schema and validates the reply", async (
 
   t.mock.method(globalThis, "fetch", reply(200, { candidates: [{ content: { parts: [{ text: '{"nodes": []}' }] } }] }));
   await assert.rejects(synthesizeWithGemini({ system: "", user: "" }, () => {}), /didn't match the analysis schema/);
+  // busy once, then fine: the retry recovers
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (...a: Parameters<typeof fetch>) =>
+    ++calls === 1
+      ? new Response("{}", { status: 503 })
+      : reply(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(analysis) }] } }] })(...a),
+  );
+  assert.equal((await synthesizeWithGemini({ system: "", user: "" }, () => {})).analysis.nodes.length, analysis.nodes.length);
+  assert.equal(calls, 2);
   t.mock.method(globalThis, "fetch", reply(429, { error: { message: "quota" } }));
   await assert.rejects(synthesizeWithGemini({ system: "", user: "" }, () => {}), /rate limit or quota/);
 });

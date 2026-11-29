@@ -23,17 +23,27 @@ export async function synthesizeWithGemini(
   const model = process.env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL;
   onProgress(`Waiting for ${model}…`);
 
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: input.system }] },
-      contents: [{ role: "user", parts: [{ text: input.user }] }],
-      generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema },
-    }),
-    signal,
-  });
+  const call = () =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: input.system }] },
+        contents: [{ role: "user", parts: [{ text: input.user }] }],
+        generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema },
+      }),
+      signal,
+    });
+  let res = await call();
+  // 503 "high demand" from Google is usually gone within seconds: retry twice, waiting 3 s then 6 s.
+  for (let wait = 3000; res.status === 503 && wait <= 6000; wait *= 2) {
+    onProgress(`${model} is busy, retrying in ${wait / 1000}s…`);
+    await new Promise((r) => setTimeout(r, wait));
+    signal?.throwIfAborted();
+    res = await call();
+  }
   const body = (await res.json().catch(() => ({}))) as GeminiResponse;
+  if (res.status === 503) throw new Error("Gemini is overloaded right now (503). Try again in a minute, or open one of the demos.");
   if (res.status === 429) throw new Error("Gemini rate limit or quota hit. Wait a minute and retry.");
   if (!res.ok) throw new Error(`Gemini API error ${res.status}: ${body.error?.message ?? res.statusText}`);
 
