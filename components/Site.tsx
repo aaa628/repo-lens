@@ -108,7 +108,7 @@ export function DemoLinks() {
             {DEMOS.filter((d) => d.group === group).map((d) => (
               <li key={d.slug} className="border-b border-line">
                 <Link
-                  href={`/analyze?demo=${d.slug}`}
+                  href={`/demo/${d.slug}`}
                   className="group flex items-center gap-3 px-1 py-2 font-mono text-[12px] transition hover:bg-white hover:text-black"
                 >
                   <span className="truncate">{d.repo}</span>
@@ -154,7 +154,7 @@ export function DemoGallery({ stats }: { stats: DemoStats[] }) {
                 return (
                   <li key={d.slug} className="border-b border-r border-line">
                     <Link
-                      href={`/analyze?demo=${d.slug}`}
+                      href={`/demo/${d.slug}`}
                       className="group flex h-full flex-col p-5 transition-colors hover:bg-white hover:text-black"
                     >
                       <div className="hud flex items-center justify-between text-dim group-hover:text-black/60">
@@ -210,7 +210,7 @@ export function DemoPicks({ stats, slugs, className = "" }: { stats: DemoStats[]
         {picks.map((d) => (
           <li key={d.slug} className="border-b border-line">
             <Link
-              href={`/analyze?demo=${d.slug}`}
+              href={`/demo/${d.slug}`}
               className="group flex items-center gap-3 px-1 py-2.5 font-mono text-[12px] transition hover:bg-white hover:text-black"
             >
               <span className="truncate">{d.repo}</span>

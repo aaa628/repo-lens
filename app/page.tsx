@@ -160,7 +160,7 @@ export default function Home() {
                 </span>
               )}
             </figcaption>
-            <Link href="/analyze?demo=zustand" className="brackets group relative block p-2 [--bk-s:14px]">
+            <Link href="/demo/zustand" className="brackets group relative block p-2 [--bk-s:14px]">
               <div className="overflow-hidden border border-line transition group-hover:border-line-strong">
                 <Image
                   src={shot}

@@ -55,37 +55,31 @@ async function streamAnalysis(url: string, onProgress: (e: ProgressEvent) => voi
   throw new Error("The connection closed before the analysis finished. Please try again.");
 }
 
-async function loadDemo(slug: string, signal: AbortSignal) {
-  const res = await fetch(`/demos/${slug}.json`, { signal });
-  if (!res.ok) throw new Error("Demo not found");
-  return (await res.json()) as AnalysisResult;
-}
-
-/** Shows a precomputed demo (`demo` slug) or streams a live analysis of `repo` (owner/name). */
-export default function RepoLens({ repo, demo }: { repo?: string; demo?: string }) {
+/** Streams a live analysis of `repo` (owner/name). Demos are prebuilt pages under /demo/<slug>. */
+export default function RepoLens({ repo }: { repo: string }) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading", events: [], startedAt: Date.now() });
 
   useEffect(() => {
     const ctrl = new AbortController();
     setPhase({ kind: "loading", events: [], startedAt: Date.now() });
     const onProgress = (e: ProgressEvent) => setPhase((p) => (p.kind === "loading" ? { ...p, events: [...p.events, e] } : p));
-    (demo ? loadDemo(demo, ctrl.signal) : streamAnalysis(`https://github.com/${repo}`, onProgress, ctrl.signal)).then(
+    streamAnalysis(`https://github.com/${repo}`, onProgress, ctrl.signal).then(
       (data) => setPhase({ kind: "workspace", data }),
       (e) => !ctrl.signal.aborted && setPhase({ kind: "error", message: e instanceof Error ? e.message : "Analysis failed" }),
     );
     return () => ctrl.abort();
-  }, [repo, demo]);
+  }, [repo]);
 
-  if (phase.kind === "workspace") return <Workspace data={phase.data} isDemo={!!demo} />;
+  if (phase.kind === "workspace") return <Workspace data={phase.data} isDemo={false} />;
 
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
       {phase.kind === "loading" ? (
         <main className="relative flex flex-1 flex-col justify-end overflow-hidden">
-          <Terrain mode="scan" seed={demo ? 11 : 3} className="absolute inset-0" />
+          <Terrain mode="scan" seed={3} className="absolute inset-0" />
           <div className="relative mx-auto w-full max-w-[1400px] px-4 pb-8 pt-16 sm:px-6">
-            <ProgressCard repo={demo ?? repo ?? ""} events={phase.events} startedAt={phase.startedAt} />
+            <ProgressCard repo={repo} events={phase.events} startedAt={phase.startedAt} />
           </div>
         </main>
       ) : (
@@ -100,7 +94,7 @@ export default function RepoLens({ repo, demo }: { repo?: string; demo?: string 
               </div>
               <div className="p-5">
                 <h1 className="text-2xl font-light tracking-[-0.02em]">
-                  Couldn&apos;t analyze <span className="font-mono text-[0.8em] text-fg">{repo ?? demo}</span>
+                  Couldn&apos;t analyze <span className="font-mono text-[0.8em] text-fg">{repo}</span>
                 </h1>
                 <p role="alert" className="mt-3 text-[13px] leading-relaxed text-signal-200/90">
                   {phase.message}

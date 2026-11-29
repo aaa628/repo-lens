@@ -140,7 +140,7 @@ export default function HowItWorks() {
             <Link href="/" className="hud bg-white px-4 py-3 text-black transition hover:bg-neutral-300">
               Analyze a repo
             </Link>
-            <Link href="/analyze?demo=zustand" className="hud border border-line-strong bg-black px-4 py-3 text-muted transition hover:border-white hover:text-fg">
+            <Link href="/demo/zustand" className="hud border border-line-strong bg-black px-4 py-3 text-muted transition hover:border-white hover:text-fg">
               Open a demo
             </Link>
           </div>
