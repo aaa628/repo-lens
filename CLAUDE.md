@@ -48,7 +48,7 @@ Most dependencies are newer than typical training data. Check `node_modules` typ
 
 ### Instant demos
 
-`public/demos/*.json` are `AnalysisResult`s served statically. Their Stage 3 input in `demos-src/*.json` was hand-authored (no LLM key was available) from the files the pipeline fetched. Regenerating with `--analysis` re-runs ingest + grounding live against GitHub. The demo list shown on the landing page is `lib/demos.ts`.
+`public/demos/*.json` are `AnalysisResult`s served statically. Their Stage 3 input in `demos-src/*.json` was written by Claude in a Claude Code session (no API key was available) from the files the pipeline fetched; each demo's footer says "Done by Claude". Regenerating with `--analysis` re-runs ingest + grounding live against GitHub. The demo list shown on the landing page is `lib/demos.ts`.
 
 ### UI (client)
 

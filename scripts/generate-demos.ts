@@ -31,7 +31,7 @@ if (analysisPath) {
   const llm = LlmAnalysisSchema.parse(JSON.parse(readFileSync(analysisPath, "utf8")));
   const ctx = await ingestRepo(url, log);
   result = groundAnalysis(ctx, llm, {
-    provider: "curated",
+    provider: flag("--provider") ?? "anthropic",
     model: flag("--model") ?? "stored analysis",
     analyzedAt: new Date().toISOString(),
     note: flag("--note"),
