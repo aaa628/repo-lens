@@ -44,7 +44,7 @@ export async function ingestRepo(url: string, progress: Progress, signal?: Abort
   const { entries, truncated } = await fetchTree(ref, info.defaultBranch, signal);
   if (entries.length === 0) throw new GitHubError("This repository is empty.", 422);
 
-  const selected = selectFiles(entries);
+  const selected = selectFiles(entries, info.name);
   progress({
     stage: "fetch",
     status: "active",
