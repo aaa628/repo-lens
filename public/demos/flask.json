@@ -3,7 +3,7 @@
   "owner": "pallets",
   "name": "flask",
   "description": "The Python micro framework for building web applications.",
-  "stars": 75283,
+  "stars": 75284,
   "primaryLanguage": "Python",
   "techStack": [
    "Python",
@@ -296,7 +296,7 @@
  "generatedBy": {
   "provider": "anthropic",
   "model": "Claude",
-  "analyzedAt": "2026-11-29T15:22:21.621Z",
+  "analyzedAt": "2026-11-29T15:31:45.749Z",
   "note": "Done by Claude (an AI by Anthropic): Claude wrote this analysis from the files RepoLens selected, then RepoLens's pipeline checked every path, import link and line number against the real repo."
  }
 }

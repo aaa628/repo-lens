@@ -1,0 +1,375 @@
+{
+ "repoMeta": {
+  "owner": "pallets",
+  "name": "click",
+  "description": "Python composable command line interface toolkit",
+  "stars": 17851,
+  "primaryLanguage": "Python",
+  "techStack": [
+   "Python",
+   "decorators",
+   "ANSI terminal I/O",
+   "pytest",
+   "Sphinx"
+  ],
+  "htmlUrl": "https://github.com/pallets/click",
+  "defaultBranch": "main"
+ },
+ "summary": "Click is a Python package for building command-line interfaces with decorators. @click.command and @click.option build Command, Group, Option and Argument objects (core.py); at runtime a Context is created, the option parser splits argv, and each parameter's ParamType converts and validates its value before the callback runs. termui and utils provide prompts, colours, progress bars, paging and file helpers; shell_completion and testing round it out.",
+ "nodes": [
+  {
+   "id": "public-api",
+   "label": "Public API",
+   "layer": "api",
+   "summary": "The click namespace: re-exports commands, groups, decorators, parameter types, exceptions and terminal helpers.",
+   "files": [
+    "src/click/__init__.py",
+    "src/click/decorators.py",
+    "src/click/globals.py"
+   ],
+   "fileCount": 3,
+   "keySnippet": {
+    "file": "src/click/__init__.py",
+    "code": "from .core import Argument as Argument\nfrom .core import Command as Command\nfrom .core import CommandCollection as CommandCollection\nfrom .core import Context as Context\nfrom .core import Group as Group\nfrom .core import Option as Option\nfrom .core import Parameter as Parameter\nfrom .core import ParameterSource as ParameterSource\nfrom .decorators import argument as argument\nfrom .decorators import command as command\nfrom .decorators import confirmation_option as confirmation_option",
+    "language": "python",
+    "startLine": 10
+   }
+  },
+  {
+   "id": "core",
+   "label": "Commands & Context",
+   "layer": "logic",
+   "summary": "Command, Group, Context, Option and Argument: building the command tree, invoking callbacks and resolving defaults and env vars.",
+   "files": [
+    "src/click/core.py",
+    "src/click/exceptions.py"
+   ],
+   "fileCount": 2
+  },
+  {
+   "id": "parser",
+   "label": "Option Parser",
+   "layer": "logic",
+   "summary": "Splits argv into options and arguments following POSIX conventions: prefix detection, normalisation, nargs and grouping of short flags.",
+   "files": [
+    "src/click/parser.py"
+   ],
+   "fileCount": 1,
+   "keySnippet": {
+    "file": "src/click/parser.py",
+    "code": "def _split_opt(opt: str) -> tuple[str, str]:\n    first = opt[:1]\n    if first.isalnum():\n        return \"\", opt\n    if opt[1:2] == first:\n        return opt[:2], opt[2:]\n    return first, opt[1:]\n\n\ndef _normalize_opt(opt: str, ctx: Context | None) -> str:\n    if ctx is None or ctx.token_normalize_func is None:\n        return opt\n    prefix, opt = _split_opt(opt)\n    return f\"{prefix}{ctx.token_normalize_func(opt)}\"",
+    "language": "python",
+    "startLine": 111
+   }
+  },
+  {
+   "id": "types",
+   "label": "Parameter Types",
+   "layer": "logic",
+   "summary": "ParamType implementations that convert and validate values: strings, ints, floats, bools, Choice, ranges, File, Path, UUID, DateTime and tuples.",
+   "files": [
+    "src/click/types.py"
+   ],
+   "fileCount": 1,
+   "keySnippet": {
+    "file": "src/click/types.py",
+    "code": "class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):\n    \"\"\"The choice type allows a value to be checked against a fixed set\n    of supported values.\n\n    You may pass any iterable value which will be converted to a tuple\n    and thus will only be iterated once.\n\n    The resulting value will always be one of the originally passed choices.\n    See :meth:`normalize_choice` for more info on the mapping of strings\n    to choices. See :ref:`choice-opts` for an example.\n\n    :param case_sensitive: Set to false to make choices case\n        insensitive. Defaults to true.\n\n    .. versionchanged:: 8.4.0",
+    "language": "python",
+    "startLine": 324
+   }
+  },
+  {
+   "id": "termui",
+   "label": "Terminal UI",
+   "layer": "frontend",
+   "summary": "prompt, confirm, echo/secho with styles, progress bars, pager, editor and launch, with Windows console support.",
+   "files": [
+    "src/click/termui.py",
+    "src/click/_termui_impl.py",
+    "src/click/_winconsole.py",
+    "src/click/formatting.py",
+    "src/click/_textwrap.py"
+   ],
+   "fileCount": 5,
+   "keySnippet": {
+    "file": "src/click/termui.py",
+    "code": "def prompt(\n    text: str,\n    default: V | str | None = None,\n    hide_input: bool = False,\n    confirmation_prompt: bool | str = False,\n    type: ParamType[V, str] | type[V] | None = None,\n    value_proc: t.Callable[[str], V] | None = None,\n    prompt_suffix: str = \": \",\n    show_default: bool | str = True,\n    err: bool = False,\n    show_choices: bool = True,\n) -> V: ...\n\n\ndef prompt(",
+    "language": "python",
+    "startLine": 154
+   }
+  },
+  {
+   "id": "utils",
+   "label": "I/O Utilities",
+   "layer": "logic",
+   "summary": "echo, LazyFile, open_file, get_app_dir and helpers for safe text and binary streams across platforms.",
+   "files": [
+    "src/click/utils.py",
+    "src/click/_utils.py",
+    "src/click/_compat.py"
+   ],
+   "fileCount": 3,
+   "keySnippet": {
+    "file": "src/click/utils.py",
+    "code": "def echo(\n    message: object = None,\n    file: t.IO[t.Any] | None = None,\n    nl: bool = True,\n    err: bool = False,\n    color: bool | None = None,\n) -> None:\n    \"\"\"Print a message and newline to stdout or a file. This should be\n    used instead of :func:`print` because it provides better support\n    for different data, files, and environments.\n\n    Compared to :func:`print`, this does the following:\n\n    -   Ensures that the output encoding is not misconfigured on Linux.\n    -   Supports Unicode in the Windows console.",
+    "language": "python",
+    "startLine": 236
+   }
+  },
+  {
+   "id": "completion-testing",
+   "label": "Completion & Testing",
+   "layer": "logic",
+   "summary": "Shell completion for bash, zsh and fish, and CliRunner for invoking commands in tests.",
+   "files": [
+    "src/click/shell_completion.py",
+    "src/click/testing.py"
+   ],
+   "fileCount": 2
+  },
+  {
+   "id": "examples",
+   "label": "Examples",
+   "layer": "frontend",
+   "summary": "Small example CLIs (complex, repo, inout) showing groups, options and file handling.",
+   "files": [
+    "examples"
+   ],
+   "fileCount": 39,
+   "keySnippet": {
+    "file": "examples/complex/complex/cli.py",
+    "code": "import os\nimport sys\n\nimport click\n\n\nCONTEXT_SETTINGS = dict(auto_envvar_prefix=\"COMPLEX\")\n\n\nclass Environment:\n    def __init__(self):\n        self.verbose = False\n        self.home = os.getcwd()\n\n    def log(self, msg, *args):",
+    "language": "python",
+    "startLine": 1
+   }
+  },
+  {
+   "id": "docs-build",
+   "label": "Docs & Tooling",
+   "layer": "config",
+   "summary": "Docs, readme, pyproject and pre-commit config.",
+   "files": [
+    "docs",
+    "README.md",
+    "pyproject.toml",
+    ".pre-commit-config.yaml",
+    ".readthedocs.yaml",
+    ".devcontainer"
+   ],
+   "fileCount": 48
+  }
+ ],
+ "edges": [
+  {
+   "id": "e-public-api-core",
+   "source": "public-api",
+   "target": "core",
+   "label": "re-exports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 2
+  },
+  {
+   "id": "e-core-parser",
+   "source": "core",
+   "target": "parser",
+   "label": "parse argv",
+   "animated": false,
+   "grounded": true,
+   "importCount": 2
+  },
+  {
+   "id": "e-core-types",
+   "source": "core",
+   "target": "types",
+   "label": "convert values",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-core-termui",
+   "source": "core",
+   "target": "termui",
+   "label": "prompts",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-termui-utils",
+   "source": "termui",
+   "target": "utils",
+   "label": "echo",
+   "animated": false,
+   "grounded": true,
+   "importCount": 2
+  },
+  {
+   "id": "e-completion-testing-core",
+   "source": "completion-testing",
+   "target": "core",
+   "label": "invokes commands",
+   "animated": true,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-examples-public-api",
+   "source": "examples",
+   "target": "public-api",
+   "label": "import click",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-public-api-termui",
+   "source": "public-api",
+   "target": "termui",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 2
+  },
+  {
+   "id": "e-public-api-types",
+   "source": "public-api",
+   "target": "types",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-public-api-utils",
+   "source": "public-api",
+   "target": "utils",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-public-api-parser",
+   "source": "public-api",
+   "target": "parser",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-types-utils",
+   "source": "types",
+   "target": "utils",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 2
+  },
+  {
+   "id": "e-types-completion-testing",
+   "source": "types",
+   "target": "completion-testing",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-utils-core",
+   "source": "utils",
+   "target": "core",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-parser-utils",
+   "source": "parser",
+   "target": "utils",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-parser-completion-testing",
+   "source": "parser",
+   "target": "completion-testing",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-termui-types",
+   "source": "termui",
+   "target": "types",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  }
+ ],
+ "bugs": [],
+ "walkthrough": [
+  {
+   "step": 1,
+   "nodeId": "docs-build",
+   "title": "Read the readme example",
+   "explanation": "A decorated function becomes a command; options become keyword arguments.",
+   "whatToReadFirst": "README.md"
+  },
+  {
+   "step": 2,
+   "nodeId": "public-api",
+   "title": "See what `import click` gives you",
+   "explanation": "__init__.py re-exports everything users touch, which maps each name to its module.",
+   "whatToReadFirst": "src/click/__init__.py"
+  },
+  {
+   "step": 3,
+   "nodeId": "core",
+   "title": "Follow a command invocation",
+   "explanation": "main() creates a Context, parses args, converts parameters and invokes the callback; Groups dispatch to subcommands.",
+   "whatToReadFirst": "src/click/core.py (Command.main)"
+  },
+  {
+   "step": 4,
+   "nodeId": "parser",
+   "title": "See how argv is split",
+   "explanation": "_split_opt and _OptionParser decide what counts as an option, a value and an argument.",
+   "whatToReadFirst": "src/click/parser.py"
+  },
+  {
+   "step": 5,
+   "nodeId": "types",
+   "title": "Learn parameter types",
+   "explanation": "Each ParamType.convert validates one value; Choice, ranges and Path show how errors are reported.",
+   "whatToReadFirst": "src/click/types.py"
+  },
+  {
+   "step": 6,
+   "nodeId": "completion-testing",
+   "title": "First contribution: add a CliRunner test",
+   "explanation": "testing.CliRunner makes it easy to cover an untested option combination without a real terminal.",
+   "whatToReadFirst": "src/click/testing.py"
+  }
+ ],
+ "stats": {
+  "totalFiles": 179,
+  "analyzedFiles": 15,
+  "analyzedBytes": 108402,
+  "importEdges": 26,
+  "groundedEdges": 16
+ },
+ "generatedBy": {
+  "provider": "anthropic",
+  "model": "Claude",
+  "analyzedAt": "2026-11-29T15:31:42.315Z",
+  "note": "Done by Claude (an AI by Anthropic): Claude wrote this analysis from the files RepoLens selected, then RepoLens's pipeline checked every path, import link and line number against the real repo."
+ }
+}

@@ -3,7 +3,7 @@
   "owner": "sinatra",
   "name": "sinatra",
   "description": "Classy web-development dressed in a DSL (official / canonical repo)",
-  "stars": 12455,
+  "stars": 12452,
   "primaryLanguage": "Ruby",
   "techStack": [
    "Ruby",
@@ -243,7 +243,7 @@
  "generatedBy": {
   "provider": "anthropic",
   "model": "Claude",
-  "analyzedAt": "2026-11-29T15:22:24.754Z",
+  "analyzedAt": "2026-11-29T15:31:46.893Z",
   "note": "Done by Claude (an AI by Anthropic): Claude wrote this analysis from the files RepoLens selected, then RepoLens's pipeline checked every path, import link and line number against the real repo."
  }
 }

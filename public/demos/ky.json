@@ -1,0 +1,279 @@
+{
+ "repoMeta": {
+  "owner": "sindresorhus",
+  "name": "ky",
+  "description": "🌳 Tiny & elegant JavaScript HTTP client based on the Fetch API",
+  "stars": 17189,
+  "primaryLanguage": "TypeScript",
+  "techStack": [
+   "TypeScript",
+   "Fetch API",
+   "AbortController",
+   "AVA",
+   "tsd",
+   "xo"
+  ],
+  "htmlUrl": "https://github.com/sindresorhus/ky",
+  "defaultBranch": "main"
+ },
+ "summary": "Ky is a tiny HTTP client built on the Fetch API for browsers, Node, Deno and Bun. The default export is an instance whose methods merge defaults with per-call options and hand them to the Ky class, which runs hooks, applies per-attempt and total timeouts, retries with backoff and jitter, and throws typed errors for HTTP failures, timeouts and oversized responses. Response helpers like .json() are attached to the returned promise.",
+ "nodes": [
+  {
+   "id": "entry",
+   "label": "Instance & Methods",
+   "layer": "api",
+   "summary": "Builds the callable ky instance with get/post/... shortcuts, plus create() and extend() for derived instances with merged defaults.",
+   "files": [
+    "source/index.ts"
+   ],
+   "fileCount": 1,
+   "keySnippet": {
+    "file": "source/index.ts",
+    "code": "const createInstance = (defaults?: Partial<Options>): KyInstance => {\n\t// eslint-disable-next-line @typescript-eslint/promise-function-async\n\tconst ky: Partial<Mutable<KyInstance>> = (input: Input, options?: Options) => createRequest(input, () => validateAndMerge(defaults, options));\n\n\tfor (const method of requestMethods) {\n\t\t// eslint-disable-next-line @typescript-eslint/promise-function-async\n\t\tky[method] = (input: Input, options?: Options) => createRequest(input, () => validateAndMerge(defaults, options, {method}));\n\t}\n\n\tky.create = (newDefaults?: Partial<Options>) => createInstance(validateAndMerge(newDefaults));",
+    "language": "typescript",
+    "startLine": 33
+   }
+  },
+  {
+   "id": "core",
+   "label": "Ky Request Engine",
+   "layer": "logic",
+   "summary": "The Ky class: normalises options, runs beforeRequest/beforeRetry/afterResponse hooks, retries with backoff, enforces timeouts and response size limits, and turns failures into typed errors.",
+   "files": [
+    "source/core"
+   ],
+   "fileCount": 3,
+   "keySnippet": {
+    "file": "source/core/Ky.ts",
+    "code": "\t\t\treferrerPolicy: options.referrerPolicy ?? (input as Request).referrerPolicy,\n\t\t\t// eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing\n\t\t\tprefix: String(options.prefix || ''),\n\t\t\tretry: normalizeRetryOptions(options.retry),\n\t\t\t...withAttemptDefaults(options),\n\t\t\ttotalTimeout,\n\t\t\tmaxResponseSize,\n\t\t\tcontext: options.context ?? {},\n\t\t};\n\t\t// Checked here rather than on the way out, because the constructor already calls `stringifyJson`.\n\t\tvalidateCallbackOptions(this.#options);\n\t\tvalidateTimeoutOption(this.#options.timeout, 'timeout');\n\t\tvalidateTimeoutOption(totalTimeout, 'totalTimeout');\n\t\tthis.#retryLimit = this.#options.retry.limit;",
+    "language": "typescript",
+    "startLine": 490
+   }
+  },
+  {
+   "id": "utils",
+   "label": "Option & Body Utilities",
+   "layer": "logic",
+   "summary": "Deep merge and cloning of options, headers and hooks; body helpers; the timeout race; delays; type guards.",
+   "files": [
+    "source/utils"
+   ],
+   "fileCount": 10,
+   "keySnippet": {
+    "file": "source/utils/timeout.ts",
+    "code": "\ttry {\n\t\treturn await new Promise((resolve, reject) => {\n\t\t\ttimeoutId = setTimeout(() => {\n\t\t\t\ttimedOut = true;\n\n\t\t\t\tabortController?.abort();\n\n\t\t\t\treject(new TimeoutError(request));\n\t\t\t}, options.timeout);",
+    "language": "typescript",
+    "startLine": 20
+   }
+  },
+  {
+   "id": "errors",
+   "label": "Error Types",
+   "layer": "logic",
+   "summary": "HTTPError, TimeoutError, NetworkError, ResponseSizeError, SchemaValidationError and friends, all extending KyError.",
+   "files": [
+    "source/errors"
+   ],
+   "fileCount": 8,
+   "keySnippet": {
+    "file": "source/errors/KyError.ts",
+    "code": "/**\nBase class for all Ky-specific errors. `HTTPError`, `NetworkError`, `TimeoutError`, `ResponseSizeError`, and `ForceRetryError` extend this class.\n\nYou can use `instanceof KyError` to check if an error originated from Ky, or use the `isKyError()` type guard for cross-realm compatibility and TypeScript type narrowing.\n\nNote: `SchemaValidationError` is intentionally not considered a Ky error. `KyError` covers failures in Ky's HTTP lifecycle (bad status, timeout, retry), while schema validation errors originate from the user-provided schema, not from Ky itself.\n*/\nexport class KyError extends Error {\n\toverride name = 'KyError';\n\n\tget isKyError(): true {\n\t\treturn true;\n\t}\n}",
+    "language": "typescript",
+    "startLine": 1
+   }
+  },
+  {
+   "id": "types",
+   "label": "Public Types",
+   "layer": "api",
+   "summary": "Option, hook, retry, request and response types that make ky fully typed.",
+   "files": [
+    "source/types"
+   ],
+   "fileCount": 9
+  },
+  {
+   "id": "type-tests",
+   "label": "Type Tests",
+   "layer": "config",
+   "summary": "tsd tests that pin down the public types (hooks, retry options, error names).",
+   "files": [
+    "test-d"
+   ],
+   "fileCount": 21
+  },
+  {
+   "id": "build",
+   "label": "Package & CI",
+   "layer": "config",
+   "summary": "package.json scripts and exports, tsconfig and the GitHub Actions workflow.",
+   "files": [
+    "package.json",
+    "tsconfig.json",
+    ".github",
+    "AGENTS.md"
+   ],
+   "fileCount": 6
+  },
+  {
+   "id": "docs",
+   "label": "Readme",
+   "layer": "config",
+   "summary": "The readme documents every option, hook and error with examples.",
+   "files": [
+    "readme.md"
+   ],
+   "fileCount": 1
+  }
+ ],
+ "edges": [
+  {
+   "id": "e-entry-core",
+   "source": "entry",
+   "target": "core",
+   "label": "createRequest()",
+   "animated": false,
+   "grounded": true,
+   "importCount": 2
+  },
+  {
+   "id": "e-entry-utils",
+   "source": "entry",
+   "target": "utils",
+   "label": "validateAndMerge",
+   "animated": false,
+   "grounded": true,
+   "importCount": 3
+  },
+  {
+   "id": "e-core-utils",
+   "source": "core",
+   "target": "utils",
+   "label": "timeout, merge, body",
+   "animated": false,
+   "grounded": true,
+   "importCount": 12
+  },
+  {
+   "id": "e-core-errors",
+   "source": "core",
+   "target": "errors",
+   "label": "throws typed errors",
+   "animated": false,
+   "grounded": true,
+   "importCount": 6
+  },
+  {
+   "id": "e-core-types",
+   "source": "core",
+   "target": "types",
+   "label": "Options, hooks",
+   "animated": false,
+   "grounded": true,
+   "importCount": 6
+  },
+  {
+   "id": "e-type-tests-types",
+   "source": "type-tests",
+   "target": "types",
+   "label": "pins API types",
+   "animated": false,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-entry-types",
+   "source": "entry",
+   "target": "types",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 7
+  },
+  {
+   "id": "e-entry-errors",
+   "source": "entry",
+   "target": "errors",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 7
+  },
+  {
+   "id": "e-utils-types",
+   "source": "utils",
+   "target": "types",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 6
+  },
+  {
+   "id": "e-utils-errors",
+   "source": "utils",
+   "target": "errors",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 2
+  }
+ ],
+ "bugs": [],
+ "walkthrough": [
+  {
+   "step": 1,
+   "nodeId": "docs",
+   "title": "Skim the readme's options",
+   "explanation": "ky(input, options) mirrors fetch but adds json, searchParams, prefixUrl, retry, timeout and hooks.",
+   "whatToReadFirst": "readme.md"
+  },
+  {
+   "step": 2,
+   "nodeId": "entry",
+   "title": "See how an instance is made",
+   "explanation": "createInstance attaches one function per HTTP method; create() starts fresh and extend() inherits the parent defaults.",
+   "whatToReadFirst": "source/index.ts#createInstance"
+  },
+  {
+   "step": 3,
+   "nodeId": "core",
+   "title": "Follow a request",
+   "explanation": "The Ky class normalises options, then the fetch path runs hooks, applies the timeout and retries on retryable failures.",
+   "whatToReadFirst": "source/core/Ky.ts"
+  },
+  {
+   "step": 4,
+   "nodeId": "utils",
+   "title": "Understand the timeout race",
+   "explanation": "timeout.ts races fetch against a timer and cancels the body of a response that arrives too late.",
+   "whatToReadFirst": "source/utils/timeout.ts"
+  },
+  {
+   "step": 5,
+   "nodeId": "errors",
+   "title": "Learn the error types",
+   "explanation": "Every failure surfaces as a KyError subclass so callers can branch on HTTP vs timeout vs network errors.",
+   "whatToReadFirst": "source/errors"
+  },
+  {
+   "step": 6,
+   "nodeId": "type-tests",
+   "title": "First contribution: add a type test",
+   "explanation": "The tsd tests are small and self-contained; covering an untested option combination is an easy first pull request.",
+   "whatToReadFirst": "test-d/retry.ts"
+  }
+ ],
+ "stats": {
+  "totalFiles": 115,
+  "analyzedFiles": 24,
+  "analyzedBytes": 143376,
+  "importEdges": 61,
+  "groundedEdges": 9
+ },
+ "generatedBy": {
+  "provider": "anthropic",
+  "model": "Claude",
+  "analyzedAt": "2026-11-29T15:31:40.234Z",
+  "note": "Done by Claude (an AI by Anthropic): Claude wrote this analysis from the files RepoLens selected, then RepoLens's pipeline checked every path, import link and line number against the real repo."
+ }
+}
