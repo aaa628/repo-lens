@@ -48,7 +48,7 @@ Most dependencies are newer than typical training data. Check `node_modules` typ
 
 ### Instant demos
 
-`public/demos/*.json` are `AnalysisResult`s served statically. Their Stage 3 input in `demos-src/*.json` was written by Claude in a Claude Code session (no API key was available) from the files the pipeline fetched; each demo's footer says "Done by Claude". Regenerating with `--analysis` re-runs ingest + grounding live against GitHub. The demo list shown on the landing page is `lib/demos.ts`.
+`public/demos/*.json` are `AnalysisResult`s served statically. Their Stage 3 input in `demos-src/*.json` was written by Claude in a Claude Code session (no API key was available) from the files the pipeline fetched; each demo's footer says "Done by Claude". Regenerating with `--analysis` re-runs ingest + grounding live against GitHub. The demo list is `lib/demos.ts`: each entry has a `group` (`DEMO_GROUPS`), and the landing table and `DemoLinks` render them grouped in list order (most-starred first within a group).
 
 ### UI (client)
 
@@ -58,7 +58,7 @@ Most dependencies are newer than typical training data. Check `node_modules` typ
 - `components/GraphCanvas.tsx`: dagre LR layout, custom `arch` node and `flow` edge (smooth-step paths). The **execution-trace animation** comes from `schedule()` (BFS levels from entry nodes → per-edge delay and per-node ignite time; timing constants `STEP`/`DRAW`). It is driven by CSS keyframes in `globals.css` (`edge-trace` via `pathLength=1` dashoffset, `node-ignite`, `tile-ignite`) plus SMIL sparks started with `beginElementAt`. Replays work by bumping `run`, which is used as a React `key` so animated elements remount. Respects `prefers-reduced-motion`.
 - Small entrance animations (menus, expanded findings, tour steps) use the `.fade-in` CSS class; there is no animation library.
 - `components/Inspector.tsx`: the three right-panel modes. `CodeBlock.tsx` lazy-loads one shared Shiki highlighter on the JS regex engine (not the WASM one) with a custom monochrome theme (`THEME`), real line numbers via a CSS counter (`--start`) and a highlighted line.
-- `components/Terrain.tsx`: the dot-matrix particle terrain on a 2D canvas (landing hero `mode="hero"` with a cursor lens; loading screen `mode="scan"`). Heights and brightness buckets are built once per size; a frame is projection plus one `fill()` per bucket. It pauses off-screen and draws one static frame under reduced motion. It is the only client JS on the landing page.
+- `components/Terrain.tsx`: the dot-matrix particle terrain on a 2D canvas (landing hero `mode="hero"` with a cursor lens; loading screen `mode="scan"`). Heights, brightness buckets and each dot's breathing sin/cos are built once per size; a frame (capped at ~30 fps) is projection plus writing dots straight into an `ImageData` pixel buffer and one `putImageData`. Don't go back to per-dot canvas `rect()`/`fillRect()`: rasterizing ~50k tiny shapes per frame made the landing page drop to ~7 fps on mid-range CPUs. The lens, reticle and summit label still use normal canvas calls on top. It pauses off-screen and draws one static frame under reduced motion. It is the only client JS on the landing page.
 - Landing page numbers (demo table, figures) come from the demo JSON via `lib/demoStats.ts`, read with `fs` at build time; don't import it from client components.
 - `lib/export.ts`: Markdown report + Mermaid export. Solid arrows are grounded edges, dotted arrows inferred.
 

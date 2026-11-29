@@ -1,6 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-import { DEMOS } from "@/lib/demos";
+import { DEMO_GROUPS, DEMOS } from "@/lib/demos";
 import type { DemoStats } from "@/lib/demoStats";
 import { pad2 } from "@/lib/ui";
 
@@ -101,21 +101,25 @@ export function DemoLinks() {
         <span>Instant demos</span>
         <span>No wait · no key</span>
       </div>
-      <ul className="border-t border-line">
-        {DEMOS.map((d, i) => (
-          <li key={d.slug} className="border-b border-line">
-            <Link
-              href={`/analyze?demo=${d.slug}`}
-              className="group flex items-center gap-3 px-1 py-2 font-mono text-[12px] transition hover:bg-white hover:text-black"
-            >
-              <span className="text-dim group-hover:text-black/60">{pad2(i + 1)}</span>
-              <span className="truncate">{d.repo}</span>
-              <span className="ml-auto truncate text-dim group-hover:text-black/60 max-sm:hidden">{d.blurb}</span>
-              <ArrowUpRight size={12} className="shrink-0" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {DEMO_GROUPS.map((group) => (
+        <div key={group} className="mb-3">
+          <div className="hud border-b border-line pb-1 text-[9.5px] text-muted">{group}</div>
+          <ul>
+            {DEMOS.filter((d) => d.group === group).map((d) => (
+              <li key={d.slug} className="border-b border-line">
+                <Link
+                  href={`/analyze?demo=${d.slug}`}
+                  className="group flex items-center gap-3 px-1 py-2 font-mono text-[12px] transition hover:bg-white hover:text-black"
+                >
+                  <span className="truncate">{d.repo}</span>
+                  <span className="ml-auto truncate text-dim group-hover:text-black/60 max-sm:hidden">{d.blurb}</span>
+                  <ArrowUpRight size={12} className="shrink-0" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 }
@@ -133,36 +137,49 @@ export function DemoTable({ stats, className = "" }: { stats: DemoStats[]; class
       <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
         <thead>
           <tr className="hud border-y border-line text-left text-[9.5px] text-dim">
-            <th className="py-1.5 pr-2 font-normal">#</th>
             <th className="py-1.5 pr-2 font-normal">Repo</th>
             <th className="py-1.5 pr-2 text-right font-normal" title="Files read / files in tree">Read</th>
             <th className="py-1.5 pr-2 text-right font-normal" title="Import-verified links / all links">Links ✓</th>
             <th className="py-1.5 text-right font-normal">Bugs</th>
           </tr>
         </thead>
-        <tbody>
-          {stats.map((d, i) => (
-            <tr key={d.slug} className="group relative border-b border-line transition-colors hover:bg-white hover:text-black">
-              <td className="py-2 pr-2 text-dim group-hover:text-black/50">{pad2(i + 1)}</td>
-              <td className="max-w-[180px] py-2 pr-2">
-                {/* The link's ::after stretches over the whole row so every cell is clickable. */}
-                <Link href={`/analyze?demo=${d.slug}`} className="block truncate after:absolute after:inset-0">
-                  {d.repo}
-                </Link>
-                <span className="block truncate text-[10px] text-dim group-hover:text-black/50">{d.blurb}</span>
-              </td>
-              <td className="py-2 pr-2 text-right">
-                {d.analyzedFiles}
-                <span className="text-dim group-hover:text-black/50">/{d.totalFiles}</span>
-              </td>
-              <td className="py-2 pr-2 text-right">
-                {d.verifiedLinks}
-                <span className="text-dim group-hover:text-black/50">/{d.links}</span>
-              </td>
-              <td className="py-2 text-right text-signal-400 group-hover:text-signal-600">{pad2(d.findings)}</td>
-            </tr>
-          ))}
-        </tbody>
+        {DEMO_GROUPS.map((group) => {
+          const rows = stats.filter((d) => d.group === group);
+          return (
+            <tbody key={group}>
+              <tr className="hud border-b border-line text-[9.5px] text-muted">
+                <th colSpan={4} className="pt-3 pb-1.5 text-left font-normal">
+                  <span className="text-fg">{group}</span> / {pad2(rows.length)}
+                </th>
+              </tr>
+              {rows.map((d) => (
+                <tr key={d.slug} className="group relative border-b border-line transition-colors hover:bg-white hover:text-black">
+                  <td className="max-w-[200px] py-2 pr-2">
+                    {/* The link's ::after stretches over the whole row so every cell is clickable. */}
+                    <Link href={`/analyze?demo=${d.slug}`} className="block truncate after:absolute after:inset-0">
+                      {d.repo}
+                    </Link>
+                    <span className="block truncate text-[10px] text-dim group-hover:text-black/50">
+                      {d.language} · {d.blurb}
+                    </span>
+                  </td>
+                  <td className="py-2 pr-2 text-right">
+                    {d.analyzedFiles}
+                    <span className="text-dim group-hover:text-black/50">/{d.totalFiles}</span>
+                  </td>
+                  <td className="py-2 pr-2 text-right">
+                    {d.verifiedLinks}
+                    <span className="text-dim group-hover:text-black/50">/{d.links}</span>
+                  </td>
+                  {/* Red is the alarm channel: only repos with findings get it. */}
+                  <td className={`py-2 text-right ${d.findings ? "text-signal-400 group-hover:text-signal-600" : "text-dim group-hover:text-black/50"}`}>
+                    {pad2(d.findings)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          );
+        })}
       </table>
     </div>
   );
