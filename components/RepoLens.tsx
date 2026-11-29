@@ -26,7 +26,11 @@ async function streamAnalysis(url: string, onProgress: (e: ProgressEvent) => voi
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = "";
   for (;;) {
-    const { value, done } = await reader.read();
+    const { value, done } = await reader.read().catch((e) => {
+      if (signal.aborted) throw e;
+      // Browsers report a cut stream as a bare "network error"; the usual cause is the host's time limit.
+      throw new Error("The server stopped responding before the analysis finished, usually because it hit the host's time limit (5 minutes on Vercel's free plan). Try again, or try a smaller repo.");
+    });
     if (done) break;
     buf += value;
     let idx: number;
