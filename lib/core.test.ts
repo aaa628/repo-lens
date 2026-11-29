@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { parseRepoUrl } from "./github";
+import { parseRepoUrl, selectFiles } from "./github";
 import { synthesizeWithGemini } from "./llm/gemini";
 import { synthesizeWithOpenAI } from "./llm/openai";
 import { parseImports } from "./parser";
@@ -20,6 +20,31 @@ test("parseRepoUrl accepts the forms people paste and rejects the rest", () => {
     assert.deepEqual(parseRepoUrl(s), ok, s);
   for (const s of ["", "zustand", "https://gitlab.com/pmndrs/zustand", "https://github.com/pmndrs", "a/b/c"])
     assert.equal(parseRepoUrl(s), null, s);
+});
+
+test("selectFiles reaches the Java sources of a Maven tree", () => {
+  const pkg = "src/main/java/org/acme/samples/clinic";
+  const tree = [
+    ["pom.xml", 9000], ["README.md", 6000], [".devcontainer/devcontainer.json", 600], ["k8s/db.yml", 1400],
+    [`${pkg}/ClinicApplication.java`, 1100], [`${pkg}/owner/Owner.java`, 4800],
+    [`${pkg}/owner/OwnerController.java`, 6600], [`${pkg}/owner/OwnerRepository.java`, 2300],
+    [`${pkg}/vet/Vet.java`, 2000], [`${pkg}/vet/VetController.java`, 2700], [`${pkg}/model/BaseEntity.java`, 1300],
+    ["src/test/java/org/acme/samples/clinic/owner/OwnerControllerTests.java", 9000],
+    ...["h2", "mysql", "postgres"].flatMap((db) => [
+      [`src/main/resources/db/${db}/schema.sql`, 2000],
+      [`src/main/resources/db/${db}/data.sql`, 3000],
+    ]),
+  ].map(([path, size]) => ({ path: path as string, size: size as number }));
+  const picked = selectFiles(tree, "clinic").map((f) => f.path);
+
+  // Every main Java file, despite the 6-level package path (and "samples" in it, which isn't a samples folder).
+  for (const f of tree.filter((e) => e.path.startsWith(pkg))) assert.ok(picked.includes(f.path), f.path);
+  assert.ok(!picked.some((p) => p.includes("/test/")), "tests stay out");
+  // The same schema in three dialects says nothing new after the second.
+  assert.ok(picked.filter((p) => p.endsWith("/schema.sql")).length <= 2);
+  // Java outranks the SQL and deployment files.
+  const firstJava = picked.findIndex((p) => p.endsWith(".java"));
+  assert.ok(firstJava < picked.findIndex((p) => p.endsWith(".sql")), picked.join(", "));
 });
 
 test("parseImports resolves relative, alias and TS-ESM imports against the full tree", () => {
