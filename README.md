@@ -25,9 +25,9 @@ The **Instant Demo** pills work with no API key.
 | `/` | Landing page: analyze form, demos, product overview (static; ships no graph code) |
 | `/how-it-works` | The pipeline, how to read results, limits, what data goes where |
 | `/analyze?repo=owner/name` | Runs a live analysis, then opens the workspace |
-| `/analyze?demo=<slug>` | Opens a precomputed demo |
+| `/demo/<slug>` | A precomputed demo, prebuilt at build time (static, served from the CDN) |
 
-Old links (`/?demo=…`, `/?repo=…`) redirect to `/analyze`.
+Old links redirect: `/?repo=…` to `/analyze`, and `/?demo=…` or `/analyze?demo=…` to `/demo/<slug>`.
 
 ### Environment
 
@@ -80,7 +80,8 @@ Works on Vercel or Netlify as a standard Next.js app. `/api/analyze` sets `maxDu
 ```
 app/page.tsx               landing page (server component; the form is a plain GET form, no page JS)
 app/how-it-works/          docs page
-app/analyze/page.tsx       reads ?repo= / ?demo= and renders the RepoLens client app
+app/analyze/page.tsx       reads ?repo= and renders the RepoLens client app (live analysis)
+app/demo/[slug]/page.tsx   prebuilt demo pages: reads public/demos/<slug>.json at build, renders Workspace
 app/api/analyze/route.ts   SSE endpoint (progress → result | error)
 lib/github.ts              Stage 1: ingestion, pruning, scoring
 lib/parser.ts              Stage 2: static import graph
