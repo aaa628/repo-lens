@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter, SiteHeader, SOURCE_URL } from "@/components/Site";
+import { pad2 } from "@/lib/ui";
 
 export const metadata: Metadata = {
   title: "How it works",
@@ -35,11 +36,14 @@ const STAGES = [
   },
 ];
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ index, title, children }: { index: number; title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-14">
-      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-      <div className="mt-3 space-y-3 text-[14px] leading-relaxed text-muted">{children}</div>
+    <section className="grid gap-3 border-t border-line py-10 md:grid-cols-[12rem_1fr]">
+      <h2 className="hud flex gap-3 text-muted">
+        <span className="text-fg">[{pad2(index)}]</span>
+        {title}
+      </h2>
+      <div className="space-y-3 text-[14px] leading-relaxed text-muted">{children}</div>
     </section>
   );
 }
@@ -48,81 +52,98 @@ export default function HowItWorks() {
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-16 sm:py-20">
-        <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-signal-400">How it works</p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">A model writes the map. The repo checks it.</h1>
-        <p className="mt-4 text-[15px] leading-relaxed text-muted">
-          RepoLens reads a repository the way a new teammate would: manifest and README first, then the entry points,
-          the API surface and the data layer. Each analysis runs in four stages, and you can watch them as they happen.
-        </p>
+      <main className="stipple flex-1 px-4 sm:px-6">
+        <div className="mx-auto w-full max-w-[1100px] py-16 sm:py-24">
+          <p className="hud text-muted">
+            <span className="border border-line-strong px-1.5 py-0.5 text-fg">Docs</span> <span className="ml-2">How it works</span>
+          </p>
+          <h1 className="mt-6 max-w-3xl text-[clamp(2.2rem,5vw,4rem)] font-light leading-[1] tracking-[-0.04em]">
+            A model writes the map. <span className="text-muted">The repo checks it.</span>
+          </h1>
+          <p className="mt-6 max-w-2xl text-[15px] leading-relaxed text-muted">
+            RepoLens reads a repository the way a new teammate would: manifest and README first, then the entry points,
+            the API surface and the data layer. Each analysis runs in four stages, and you can watch them as they happen.
+          </p>
 
-        <ol className="mt-12 space-y-8">
-          {STAGES.map((s, i) => (
-            <li key={s.title} className="grid gap-2 sm:grid-cols-[3rem_1fr]">
-              <span className="font-mono text-[13px] text-signal-400">0{i + 1}</span>
-              <div>
-                <h2 className="text-lg font-medium">{s.title}</h2>
+          <ol className="mt-14 grid border-l border-t border-line bg-black md:grid-cols-2">
+            {STAGES.map((s, i) => (
+              <li key={s.title} className="border-b border-r border-line p-6">
+                <div className="flex items-baseline justify-between">
+                  <span className="font-pixel text-[36px] leading-none">{pad2(i + 1)}</span>
+                  <span className="hud text-dim">Stage</span>
+                </div>
+                <h2 className="mt-6 text-[20px] font-light tracking-[-0.01em]">{s.title}</h2>
                 {s.body.map((p) => (
-                  <p key={p.slice(0, 24)} className="mt-2 text-[14px] leading-relaxed text-muted">
+                  <p key={p.slice(0, 24)} className="mt-2 text-[13.5px] leading-relaxed text-muted">
                     {p}
                   </p>
                 ))}
-              </div>
-            </li>
-          ))}
-        </ol>
+              </li>
+            ))}
+          </ol>
 
-        <Section title="Reading the results">
-          <p>
-            <span className="text-fg">Red links</span> are import-verified and carry a check mark in the inspector.{" "}
-            <span className="text-fg">White links</span> are runtime relationships the model inferred from the code,
-            such as an HTTP call or a database write. Exports to Markdown and Mermaid keep the difference: solid arrows
-            are verified, dotted arrows inferred.
-          </p>
-          <p>
-            Each finding says whether its line reference was verified. Treat findings as leads, not verdicts: they are
-            model output, checked only for where they point, not for whether they are right.
-          </p>
-        </Section>
+          <div className="mt-16 bg-black">
+            <Section index={5} title="Reading the results">
+              <p>
+                <span className="text-fg">Solid links</span> are import-verified and carry a check mark in the inspector.{" "}
+                <span className="text-fg">Dashed links</span> are runtime relationships the model inferred from the code,
+                such as an HTTP call or a database write. Exports to Markdown and Mermaid keep the difference: solid arrows
+                are verified, dotted arrows inferred.
+              </p>
+              <p>
+                Each finding says whether its line reference was verified. Treat findings as leads, not verdicts: they are
+                model output, checked only for where they point, not for whether they are right. Findings are the only
+                thing drawn in <span className="text-signal-400">red</span>.
+              </p>
+            </Section>
 
-        <Section title="Limits">
-          <ul className="list-disc space-y-2 pl-5">
-            <li>Public repositories only.</li>
-            <li>About 28 files are read, so a very large repo gets a partial view. The directory outline and module file counts still cover the whole tree.</li>
-            <li>An analysis takes 30–120 seconds. Results are cached for an hour, so opening the same repo again is instant.</li>
-            <li>Each visitor can start 5 new analyses an hour. Cached results and the demos don't count.</li>
-            <li>Without a GitHub token the server gets 60 GitHub API requests an hour, about 30 analyses.</li>
-          </ul>
-        </Section>
+            <Section index={6} title="Limits">
+              <ul className="space-y-2">
+                {[
+                  "Public repositories only.",
+                  "About 28 files are read, so a very large repo gets a partial view. The directory outline and module file counts still cover the whole tree.",
+                  "An analysis takes 30–120 seconds. Results are cached for an hour, so opening the same repo again is instant.",
+                  "Each visitor can start 5 new analyses an hour. Cached results and the demos don't count.",
+                  "Without a GitHub token the server gets 60 GitHub API requests an hour, about 30 analyses.",
+                ].map((t) => (
+                  <li key={t} className="flex gap-3">
+                    <span className="mt-[0.6em] size-1 shrink-0 rounded-full bg-white/60" />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </Section>
 
-        <Section title="What leaves your browser">
-          <p>
-            Your browser sends the repo URL to the RepoLens server. The server downloads the files from GitHub and sends
-            the selected files to the model provider the site is set up with (Anthropic, OpenAI or Google). The result is kept in server memory for up
-            to an hour; it is not written to a database. The instant demos are static files and make no model calls.
-          </p>
-        </Section>
+            <Section index={7} title="What leaves your browser">
+              <p>
+                Your browser sends the repo URL to the RepoLens server. The server downloads the files from GitHub and sends
+                the selected files to the model provider the site is set up with (Anthropic, OpenAI or Google). The result is kept in server memory for up
+                to an hour; it is not written to a database. The instant demos are static files and make no model calls.
+              </p>
+            </Section>
 
-        <Section title="Run your own">
-          <p>
-            RepoLens is a standard Next.js app.{" "}
-            <a href={SOURCE_URL} target="_blank" rel="noreferrer" className="text-fg underline underline-offset-4 hover:text-signal-200">
-              Get the source
-            </a>
-            , add an <code className="font-mono text-[13px] text-fg">ANTHROPIC_API_KEY</code> (and ideally a{" "}
-            <code className="font-mono text-[13px] text-fg">GITHUB_TOKEN</code>) to <code className="font-mono text-[13px] text-fg">.env.local</code>,
-            then run <code className="font-mono text-[13px] text-fg">npm install</code> and{" "}
-            <code className="font-mono text-[13px] text-fg">npm run dev</code>. It deploys to Vercel or Netlify as is.
-          </p>
-        </Section>
+            <Section index={8} title="Run your own">
+              <p>
+                RepoLens is a standard Next.js app.{" "}
+                <a href={SOURCE_URL} target="_blank" rel="noreferrer" className="text-fg underline underline-offset-4 hover:text-muted">
+                  Get the source
+                </a>
+                , add an <code className="font-mono text-[13px] text-fg">ANTHROPIC_API_KEY</code> (and ideally a{" "}
+                <code className="font-mono text-[13px] text-fg">GITHUB_TOKEN</code>) to <code className="font-mono text-[13px] text-fg">.env.local</code>,
+                then run <code className="font-mono text-[13px] text-fg">npm install</code> and{" "}
+                <code className="font-mono text-[13px] text-fg">npm run dev</code>. It deploys to Vercel or Netlify as is.
+              </p>
+            </Section>
+          </div>
 
-        <div className="mt-16 flex flex-wrap gap-3">
-          <Link href="/" className="rounded-lg bg-signal-600 px-4 py-2.5 text-[13px] font-medium text-white transition hover:bg-signal-500">
-            Analyze a repo
-          </Link>
-          <Link href="/analyze?demo=zustand" className="rounded-lg border border-line px-4 py-2.5 text-[13px] text-muted transition hover:border-line-strong hover:text-fg">
-            Open a demo
-          </Link>
+          <div className="mt-12 flex flex-wrap gap-3">
+            <Link href="/" className="hud bg-white px-4 py-3 text-black transition hover:bg-neutral-300">
+              Analyze a repo
+            </Link>
+            <Link href="/analyze?demo=zustand" className="hud border border-line-strong bg-black px-4 py-3 text-muted transition hover:border-white hover:text-fg">
+              Open a demo
+            </Link>
+          </div>
         </div>
       </main>
       <SiteFooter />

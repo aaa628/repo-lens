@@ -4,7 +4,29 @@ import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { BundledLanguage } from "shiki";
 
-const THEME = "github-dark-default";
+/**
+ * Monochrome TextMate theme to match the site: syntax is carried by brightness and weight, not hue.
+ * Keywords are white, strings light grey, comments dim italic. Red stays reserved for the cited line.
+ */
+const THEME = {
+  name: "repolens-mono",
+  type: "dark" as const,
+  colors: { "editor.background": "#000000", "editor.foreground": "#bdbdbd" },
+  tokenColors: [
+    { settings: { foreground: "#bdbdbd" } },
+    { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: "#5a5a5a", fontStyle: "italic" } },
+    { scope: ["keyword", "storage", "storage.type", "keyword.control", "keyword.operator.new", "keyword.operator.expression"], settings: { foreground: "#ffffff", fontStyle: "bold" } },
+    { scope: ["string", "string.template", "punctuation.definition.string"], settings: { foreground: "#e2e2e2" } },
+    { scope: ["constant.numeric", "constant.language", "constant.character"], settings: { foreground: "#ffffff" } },
+    { scope: ["entity.name.function", "support.function", "meta.function-call entity.name.function"], settings: { foreground: "#f5f5f5" } },
+    { scope: ["entity.name.type", "entity.name.class", "support.type", "support.class", "entity.other.inherited-class"], settings: { foreground: "#d9d9d9", fontStyle: "underline" } },
+    { scope: ["variable.parameter", "meta.parameter"], settings: { foreground: "#a8a8a8", fontStyle: "italic" } },
+    { scope: ["variable.other.property", "meta.object-literal.key", "support.variable.property"], settings: { foreground: "#a0a0a0" } },
+    { scope: ["entity.name.tag", "support.class.component"], settings: { foreground: "#ffffff" } },
+    { scope: ["entity.other.attribute-name"], settings: { foreground: "#9a9a9a", fontStyle: "italic" } },
+    { scope: ["punctuation", "meta.brace", "keyword.operator"], settings: { foreground: "#6e6e6e" } },
+  ],
+};
 
 // One shared highlighter on Shiki's JS regex engine: the default WASM engine is a ~150 KB (gzipped) download.
 let highlighter: ReturnType<typeof createShiki> | undefined;
@@ -42,7 +64,7 @@ export default function CodeBlock({
       const render = (lang: string) =>
         shiki.codeToHtml(code, {
           lang,
-          theme: THEME,
+          theme: THEME.name,
           transformers: [
             {
               line(node, line) {
@@ -67,9 +89,9 @@ export default function CodeBlock({
   }, [code, language, startLine, highlightLine]);
 
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-[#070707]">
+    <div className="overflow-hidden border border-line bg-black">
       {file && (
-        <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5">
+        <div className="flex items-center justify-between gap-2 border-b border-line bg-white/[0.03] px-3 py-1.5">
           {href ? (
             <a href={href} target="_blank" rel="noreferrer" className="truncate font-mono text-[11px] text-muted hover:text-fg">
               {file}
@@ -84,7 +106,7 @@ export default function CodeBlock({
               setCopied(true);
               setTimeout(() => setCopied(false), 1200);
             }}
-            className="shrink-0 rounded p-1 text-dim hover:bg-white/5 hover:text-fg"
+            className="shrink-0 p-1 text-dim hover:bg-white hover:text-black"
             aria-label="Copy code"
           >
             {copied ? <Check size={12} /> : <Copy size={12} />}
