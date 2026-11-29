@@ -1,0 +1,227 @@
+{
+ "summary": "Koa is a small HTTP framework from the Express team built around async middleware. An Application collects middleware and composes it into one function with koa-compose; for every request it creates a Context that wraps Node's req/res in Koa's own Request and Response objects, runs the middleware chain, then writes the response in respond(). Errors bubble to ctx.onerror, which resets the response and emits them on the app.",
+ "techStack": [
+  "JavaScript",
+  "Node.js http",
+  "koa-compose",
+  "http-errors",
+  "AsyncLocalStorage",
+  "node:test"
+ ],
+ "nodes": [
+  {
+   "id": "application",
+   "label": "Application",
+   "layer": "api",
+   "summary": "The public entry point: collects middleware with use(), composes it in callback(), creates a Context per request and turns the middleware result into an HTTP response in respond().",
+   "files": [
+    "lib/application.js"
+   ],
+   "keySnippet": {
+    "file": "lib/application.js",
+    "code": "  callback () {\n    const fn = this.compose(this.middleware)\n\n    if (!this.listenerCount('error')) this.on('error', this.onerror)\n\n    const handleRequest = (req, res) => {\n      const ctx = this.createContext(req, res)\n      if (!this.ctxStorage) {\n        return this.handleRequest(ctx, fn)\n      }\n      return this.ctxStorage.run(ctx, async () => {\n        return await this.handleRequest(ctx, fn)\n      })\n    }\n",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "context",
+   "label": "Context",
+   "layer": "logic",
+   "summary": "The ctx object every middleware receives. Delegates to request and response, owns cookies, and implements the default error response in onerror().",
+   "files": [
+    "lib/context.js"
+   ],
+   "keySnippet": {
+    "file": "lib/context.js",
+    "code": "    let headerSent = false\n    if (this.headerSent || !this.writable) {\n      headerSent = err.headerSent = true\n    }\n\n    // delegate\n    this.app.emit('error', err, this)\n\n    // nothing we can do here other\n    // than delegate to the app-level\n    // handler and log.\n    if (headerSent) {\n      return\n    }",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "request",
+   "label": "Request",
+   "layer": "logic",
+   "summary": "Getters over Node's IncomingMessage: URL, query, host, protocol, IP list, content negotiation and freshness checks. Proxy headers are trusted only when app.proxy is set.",
+   "files": [
+    "lib/request.js"
+   ],
+   "keySnippet": {
+    "file": "lib/request.js",
+    "code": "  get ips () {\n    const proxy = this.app.proxy\n    const val = this.get(this.app.proxyIpHeader)\n    let ips = proxy && val\n      ? splitCommaSeparatedValues(val)\n      : []\n    if (this.app.maxIpsCount > 0) {\n      ips = ips.slice(-this.app.maxIpsCount)\n    }\n    return ips\n  },",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "response",
+   "label": "Response",
+   "layer": "logic",
+   "summary": "Setters over ServerResponse: status, headers, type, length and the body setter that infers Content-Type and cleans up replaced streams.",
+   "files": [
+    "lib/response.js"
+   ],
+   "keySnippet": {
+    "file": "lib/response.js",
+    "code": "  set body (val) {\n    const original = this._body\n    this._body = val\n\n    const cleanupPreviousStream = () => {\n      if (original && isStream(original)) {\n        original.once('error', () => {})\n        // Only destroy if the new value is not a stream\n        if (!isStream(val)) {\n          destroy(original)\n        }\n      }\n    }",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "helpers",
+   "label": "Internal Helpers",
+   "layer": "logic",
+   "summary": "Small utilities: stream detection, object picking for toJSON, and URLSearchParams handling for ctx.query.",
+   "files": [
+    "lib/is-stream.js",
+    "lib/only.js",
+    "lib/search-params.js"
+   ],
+   "keySnippet": {
+    "file": "lib/is-stream.js",
+    "code": "module.exports = (stream) => {\n  return (\n    stream instanceof Stream ||\n    (stream !== null &&\n      typeof stream === 'object' &&\n      !!stream.readable &&\n      typeof stream.pipe === 'function' &&\n      typeof stream.read === 'function' &&\n      typeof stream.readable === 'boolean' &&\n      typeof stream.readableObjectMode === 'boolean' &&\n      typeof stream.destroy === 'function' &&\n      typeof stream.destroyed === 'boolean')\n  )\n}",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "docs",
+   "label": "API Docs",
+   "layer": "config",
+   "summary": "Markdown reference for the Application, Context, Request and Response APIs, plus guides and the readme.",
+   "files": [
+    "docs",
+    "Readme.md"
+   ],
+   "keySnippet": null
+  },
+  {
+   "id": "package",
+   "label": "Package & Tooling",
+   "layer": "config",
+   "summary": "npm manifest with runtime dependencies, node:test test script, standard linting and the ESM wrapper build.",
+   "files": [
+    "package.json"
+   ],
+   "keySnippet": {
+    "file": "package.json",
+    "code": "  \"scripts\": {\n    \"bench\": \"node tests/bench\",\n    \"test\": \"node --test\",\n    \"test:coverage\": \"c8 --reporter=lcov --reporter=text-summary npm test --\",\n    \"lint\": \"standard\",\n    \"lint:fix\": \"standard --fix\",\n    \"lint:pretty\": \"standard | snazzy\",\n    \"authors\": \"git log --format='%aN <%aE>' | sort -u > AUTHORS\",\n    \"build\": \"gen-esm-wrapper . ./dist/koa.mjs\",\n    \"prepare\": \"npm run build\"\n  },",
+    "language": "json"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "application->context",
+   "source": "application",
+   "target": "context",
+   "label": "Object.create(context)",
+   "animated": false
+  },
+  {
+   "id": "application->request",
+   "source": "application",
+   "target": "request",
+   "label": "per-request prototype",
+   "animated": false
+  },
+  {
+   "id": "application->response",
+   "source": "application",
+   "target": "response",
+   "label": "per-request prototype",
+   "animated": false
+  },
+  {
+   "id": "application->helpers",
+   "source": "application",
+   "target": "helpers",
+   "label": "isStream, only",
+   "animated": false
+  },
+  {
+   "id": "response->helpers",
+   "source": "response",
+   "target": "helpers",
+   "label": "isStream",
+   "animated": false
+  },
+  {
+   "id": "request->helpers",
+   "source": "request",
+   "target": "helpers",
+   "label": "search params",
+   "animated": false
+  },
+  {
+   "id": "context->application",
+   "source": "context",
+   "target": "application",
+   "label": "emits 'error'",
+   "animated": true
+  }
+ ],
+ "bugs": [
+  {
+   "id": "spoofable-ip",
+   "nodeId": "request",
+   "severity": "medium",
+   "title": "ctx.ip can be spoofed when proxy is on",
+   "file": "lib/request.js",
+   "lineHint": "477",
+   "description": "With app.proxy = true and the default maxIpsCount of 0, ctx.ips holds every X-Forwarded-For entry and ctx.ip takes the first one. That leftmost entry is whatever the client sent; your own proxy appends the real address at the end. Rate limits or audit logs keyed on ctx.ip can be bypassed with a forged header.",
+   "suggestedFix": "Set maxIpsCount to the number of trusted proxies in front of the app (often 1), so only the entries they appended are kept, or document this default prominently next to the proxy option."
+  },
+  {
+   "id": "error-strips-cors",
+   "nodeId": "context",
+   "severity": "low",
+   "title": "Error responses drop CORS and security headers",
+   "file": "lib/context.js",
+   "lineHint": "147-148",
+   "description": "ctx.onerror removes every header already set before writing the error body, then re-adds only err.headers. Headers set by earlier middleware, such as Access-Control-Allow-Origin, disappear on 4xx/5xx responses, so browsers hide the error from cross-origin callers.",
+   "suggestedFix": "Keep an allow-list of headers that survive the reset (CORS, Vary, security headers), or have CORS middleware attach its headers to err.headers."
+  }
+ ],
+ "walkthrough": [
+  {
+   "step": 1,
+   "nodeId": "docs",
+   "title": "Start with the readme",
+   "explanation": "The readme explains the cascading async middleware model: each middleware awaits next() and continues after downstream middleware finishes.",
+   "whatToReadFirst": "Readme.md"
+  },
+  {
+   "step": 2,
+   "nodeId": "application",
+   "title": "Follow a request through callback()",
+   "explanation": "use() only pushes functions. callback() composes them once, then for every request creates a Context and calls handleRequest, which sets the default 404 and wires error handling.",
+   "whatToReadFirst": "lib/application.js#callback"
+  },
+  {
+   "step": 3,
+   "nodeId": "context",
+   "title": "See what ctx is",
+   "explanation": "The context delegates most properties to request and response, which is why ctx.body and ctx.query work. onerror() is the default error response.",
+   "whatToReadFirst": "lib/context.js"
+  },
+  {
+   "step": 4,
+   "nodeId": "request",
+   "title": "Read the request getters",
+   "explanation": "Host, protocol and IP getters show how proxy headers are trusted only when app.proxy is set.",
+   "whatToReadFirst": "lib/request.js (get ips, get ip)"
+  },
+  {
+   "step": 5,
+   "nodeId": "response",
+   "title": "Read the body setter",
+   "explanation": "Setting ctx.body picks the status and Content-Type from the value type (string, Buffer, stream, JSON) and destroys a replaced stream.",
+   "whatToReadFirst": "lib/response.js (set body)"
+  },
+  {
+   "step": 6,
+   "nodeId": "request",
+   "title": "First contribution: document trusted proxy counts",
+   "explanation": "The proxy option plus the default maxIpsCount makes ctx.ip client-controlled. A docs note or a safer default with a test is a focused first pull request.",
+   "whatToReadFirst": "lib/request.js#ip"
+  }
+ ]
+}
