@@ -16,7 +16,7 @@ cp .env.example .env.local   # add ANTHROPIC_API_KEY (and ideally GITHUB_TOKEN)
 npm run dev                  # http://localhost:3000
 ```
 
-The three **Instant Demo** pills work with no API key.
+The **Instant Demo** pills work with no API key.
 
 ### Pages
 
@@ -60,7 +60,7 @@ Ground   lib/analyzer.ts  drop unknown paths, mark import-verified edges, add mi
 
 ## Instant demos
 
-`public/demos/*.json` hold analyses of `pmndrs/zustand`, `expressjs/express` and `shadcn-ui/taxonomy`.
+`public/demos/*.json` hold analyses of `pmndrs/zustand`, `expressjs/express`, `shadcn-ui/taxonomy`, `aaa628/ghost-circuit-` and `aaa628/flare-ai`.
 
 **How they were made:** no LLM key was available while building, so the Stage 3 JSON in `demos-src/` was written by hand from the exact files the pipeline fetched. Stages 1–2 and the grounding pass ran live against GitHub: edge verification, line checks and code snippets are all real. Each demo says this in the inspector footer. To regenerate a demo with the model:
 

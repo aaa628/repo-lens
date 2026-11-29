@@ -1,0 +1,382 @@
+{
+ "repoMeta": {
+  "owner": "aaa628",
+  "name": "flare-ai",
+  "description": "",
+  "stars": 2,
+  "primaryLanguage": "JavaScript",
+  "techStack": [
+   "JavaScript",
+   "HTML/CSS (no build)",
+   "Netlify Functions",
+   "Netlify Blobs",
+   "Google Gemini API",
+   "Anthropic SDK",
+   "Python",
+   "Playwright"
+  ],
+  "htmlUrl": "https://github.com/aaa628/flare-ai",
+  "defaultBranch": "main"
+ },
+ "summary": "Flare AI is a NASA Space Apps 2026 site that organises NASA microgravity combustion test records (537 tests from BASS-I/II, FLEX and SAFFIRE) and labels how each value was checked. The site itself is plain HTML, CSS and one large app.js with hash routes, reading a generated data.js. Python scripts extract and cross-check NASA's PDFs and PSI files on every build. One Netlify Function, the Intelligence Lab, answers questions with Gemini (or Claude) only from BM25-retrieved records, drops invalid citations and enforces per-IP and global limits.",
+ "nodes": [
+  {
+   "id": "site-ui",
+   "label": "Static Site & Views",
+   "layer": "frontend",
+   "summary": "The whole site in one IIFE: hash routes for Overview, Scenario Check, Flame Explorer, Compare, Investigations, the Lab, Lessons and About, plain-SVG charts and evidence labels. Unchecked rows only appear in the team preview.",
+   "files": [
+    "site/js/app.js",
+    "site/index.html",
+    "site/css",
+    "site/fonts",
+    "site/media"
+   ],
+   "fileCount": 17,
+   "keySnippet": {
+    "file": "site/js/app.js",
+    "code": "  var D = window.FLARE_DATA || { records: [], sources: [], counts: {} };\n  var PREVIEW = new URLSearchParams(location.search).get(\"preview\") === \"draft\";\n  var EXP_ORDER = [\"BASS-II\", \"BASS-I\", \"FLEX\", \"SAFFIRE-I\", \"SAFFIRE-II\", \"SAFFIRE-III\"];\n  var ALL = D.records.slice().sort(naturalOrder);\n  function rowsFor(preview) { return preview ? ALL : ALL.filter(function (r) { return r.level !== \"none\"; }); }\n  var ROWS = rowsFor(PREVIEW);\n  var SOURCES = {};\n  (D.sources || []).forEach(function (x) { SOURCES[x.source_id] = x; });\n  var SOURCE = SOURCES[\"20210011385\"] || (D.sources || [])[0] || null;\n  function sourceOf(r) { return SOURCES[r.source_id] || SOURCE; }",
+    "language": "javascript",
+    "startLine": 8
+   }
+  },
+  {
+   "id": "nasa-data",
+   "label": "NASA Data & Sources",
+   "layer": "data",
+   "summary": "Working CSVs, the source list and byte-identical copies of NASA's PSI files and report text, plus the generated data.js the site loads. Every record carries a check level.",
+   "files": [
+    "data",
+    "site/sources"
+   ],
+   "fileCount": 103,
+   "keySnippet": {
+    "file": "data/README.md",
+    "code": "| File | Rows | Source | Machine check |\n|---|---|---|---|\n| `bass2_draft.csv` | 126 BASS-II | NASA/TM-20210011385, Appendix A | text cross-check (104 strict + 22 via `ai_review_bass2.csv`), PDF comparison 126/126, PSI spreadsheet 123 agree / 3 differ |\n| `bass2_psi_extra.csv` | 3 BASS-II (O20-O22) | PSI-25 experimental table | equals NASA's file, re-read every build |\n| `bass1_psi.csv` | 121 BASS-I | PSI-26 As Run Test Matrix | equals NASA's file, re-read every build |\n| `saffire_psi.csv` | 13 SAFFIRE-I/II/III | PSI-98/99/100 tables | equals NASA's file, re-read every build |\n| `flex_psi.csv` | 274 FLEX | PSI-69 experimental table | equals NASA's file, re-read every build |",
+    "language": "markdown",
+    "startLine": 5
+   }
+  },
+  {
+   "id": "data-pipeline",
+   "label": "Extraction & Check Pipeline",
+   "layer": "logic",
+   "summary": "Python scripts that extract BASS-II from the NASA report, import the PSI tables, cross-check every row against the PDF and spreadsheets and build site/data/data.js, dropping edited rows back to unchecked.",
+   "files": [
+    "scripts"
+   ],
+   "fileCount": 8,
+   "keySnippet": {
+    "file": "README.md",
+    "code": "```\nNASA report PDF/text --extract_bass2.py--> data/bass2_draft.csv --crosscheck_bass2.py, pdfcheck_bass2.py, psicheck_bass2.py--+\nNASA PSI files (data/source/psi/) --import_psi.py--> data/bass1_psi.csv, saffire_psi.csv, bass2_psi_extra.csv -----------+\n                                                         build_site_data.py (re-runs the checks) --> site/data/data.js --> site/\n```",
+    "language": "markdown",
+    "startLine": 67
+   }
+  },
+  {
+   "id": "lab-endpoint",
+   "label": "Lab Function Entry",
+   "layer": "api",
+   "summary": "The Netlify Function behind POST /api/ask: picks Gemini (or Claude if only that key is set), wires the Netlify Blobs store and the allowed origins, and fails closed when anything throws.",
+   "files": [
+    "netlify/functions/ask/ask.mjs"
+   ],
+   "fileCount": 1,
+   "keySnippet": {
+    "file": "netlify/functions/ask/ask.mjs",
+    "code": "export default async (req, context) => {\n  const c = await getClient();\n  if (!c) {\n    return new Response(JSON.stringify({ error: \"The Lab is not configured on this deployment.\" }), { status: 503, headers: { \"content-type\": \"application/json\" } });\n  }\n  // Only the site itself may call this endpoint from a browser. URL / DEPLOY_PRIME_URL are set by Netlify.\n  const allowedOrigins = [process.env.URL, process.env.DEPLOY_PRIME_URL, process.env.ALLOWED_ORIGIN].filter(Boolean);\n  try {\n    return await handle(req, { client: c, store: kvStore(), ip: context.ip, allowedOrigins });\n  } catch (err) {\n    // Fail closed: if the rate-limit store is unavailable, refuse rather than call the API without limits.\n    return new Response(JSON.stringify({ error: \"The Lab is temporarily unavailable.\" }), { status: 503, headers: { \"content-type\": \"application/json\" } });\n  }\n};",
+    "language": "javascript",
+    "startLine": 30
+   }
+  },
+  {
+   "id": "lab-core",
+   "label": "Lab Core: Retrieval & Validation",
+   "layer": "logic",
+   "summary": "BM25 retrieval over the generated corpus with synonym expansion, the prompt and JSON schema, answer validation that drops uncited points and unknown page links, the evidence grade rule, caching and abuse limits.",
+   "files": [
+    "netlify/functions/ask/core.mjs",
+    "netlify/functions/ask/corpus.mjs"
+   ],
+   "fileCount": 2,
+   "keySnippet": {
+    "file": "netlify/functions/ask/core.mjs",
+    "code": "export function gradeFromCitations(cited) {\n  const kinds = new Set(cited.map((c) => c.kind));\n  const records = cited.filter((c) => c.kind === \"record\").length;\n  if (!cited.length) return \"none\";\n  if (records >= 3 || (records >= 1 && kinds.has(\"investigation\"))) return \"strong\";\n  if (cited.every((c) => c.kind === \"about\")) return \"thin\";\n  if (cited.length >= 2) return \"moderate\";\n  return \"thin\";\n}",
+    "language": "javascript",
+    "startLine": 77
+   }
+  },
+  {
+   "id": "model-adapter",
+   "label": "Gemini Adapter",
+   "layer": "api",
+   "summary": "Turns core.mjs's Claude-shaped request into a Gemini generateContent call and back, trying request variants from fastest to safest within an 8.5 s deadline so the function fits Netlify's limit.",
+   "files": [
+    "netlify/functions/ask/gemini.mjs"
+   ],
+   "fileCount": 1,
+   "keySnippet": {
+    "file": "netlify/functions/ask/gemini.mjs",
+    "code": "/* Request variants, fastest first. Gemini 3 models take thinkingLevel; 2.5 models take thinkingBudget. A model that rejects\n   a field answers 400 at once, so the next variant is tried; the last one sends no optional fields at all. */\nconst VARIANTS = [\n  { schema: true, thinking: { thinkingLevel: \"minimal\" } },\n  { schema: true, thinking: { thinkingBudget: 0 } },\n  { schema: true, thinking: null },\n  { schema: false, thinking: null },\n];",
+    "language": "javascript",
+    "startLine": 30
+   }
+  },
+  {
+   "id": "hosting",
+   "label": "Netlify Config",
+   "layer": "config",
+   "summary": "Publishes site/ with no build step, bundles the function with esbuild and sets security headers including a strict Content-Security-Policy.",
+   "files": [
+    "netlify.toml",
+    "package.json"
+   ],
+   "fileCount": 2,
+   "keySnippet": {
+    "file": "netlify.toml",
+    "code": "[build]\n  publish = \"site\"\n  command = \"\"\n\n# One serverless function: the Intelligence Lab (POST /api/ask). Netlify installs package.json dependencies automatically.\n# The model key is set ONLY in Netlify: Project configuration -> Environment variables -> GEMINI_API_KEY\n# (tick \"Contains secret values\", value in Production only). ANTHROPIC_API_KEY also works if no Gemini key is set.\n# Never commit a key. See docs/DEPLOY.md.\n[functions]\n  directory = \"netlify/functions\"\n  node_bundler = \"esbuild\"",
+    "language": "toml",
+    "startLine": 4
+   }
+  },
+  {
+   "id": "tests",
+   "label": "Tests",
+   "layer": "config",
+   "summary": "Playwright smoke and navigation tests for the site, a Lab UI test, a Node test of the Lab logic with a fake client, and mutation tests proving the data checks catch corrupted rows.",
+   "files": [
+    "tests"
+   ],
+   "fileCount": 7
+  },
+  {
+   "id": "docs",
+   "label": "Docs & Demo",
+   "layer": "config",
+   "summary": "README, deploy guide, handoff prompt, work log and the scripts used to build the demo video.",
+   "files": [
+    "README.md",
+    "docs"
+   ],
+   "fileCount": 19
+  }
+ ],
+ "edges": [
+  {
+   "id": "e-site-ui-lab-endpoint",
+   "source": "site-ui",
+   "target": "lab-endpoint",
+   "label": "POST /api/ask",
+   "animated": true,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-site-ui-nasa-data",
+   "source": "site-ui",
+   "target": "nasa-data",
+   "label": "loads data.js",
+   "animated": true,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-lab-endpoint-lab-core",
+   "source": "lab-endpoint",
+   "target": "lab-core",
+   "label": "handle(req)",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-lab-endpoint-model-adapter",
+   "source": "lab-endpoint",
+   "target": "model-adapter",
+   "label": "geminiClient()",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-data-pipeline-nasa-data",
+   "source": "data-pipeline",
+   "target": "nasa-data",
+   "label": "extracts & checks",
+   "animated": true,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-hosting-site-ui",
+   "source": "hosting",
+   "target": "site-ui",
+   "label": "publishes site/",
+   "animated": true,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-hosting-lab-endpoint",
+   "source": "hosting",
+   "target": "lab-endpoint",
+   "label": "functions dir",
+   "animated": true,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-tests-lab-core",
+   "source": "tests",
+   "target": "lab-core",
+   "label": "fake-client tests",
+   "animated": false,
+   "grounded": false,
+   "importCount": 0
+  }
+ ],
+ "bugs": [
+  {
+   "id": "catch-all-hides-errors",
+   "nodeId": "lab-endpoint",
+   "severity": "medium",
+   "title": "Every Lab failure is reported as a store outage, with no log",
+   "file": "netlify/functions/ask/ask.mjs",
+   "lineHint": "39-41",
+   "description": "The catch around handle() assumes the rate-limit store failed and returns 'temporarily unavailable', but it also catches bugs in core.mjs (a thrown TypeError, a bad model reply shape) and never logs err. A real bug looks exactly like a Blobs outage in Netlify's logs.",
+   "suggestedFix": "Log before returning: `console.error('ask: unhandled', err?.name, err?.message)` (no question text), and keep the fail-closed response.",
+   "line": 39,
+   "verified": true,
+   "context": {
+    "startLine": 36,
+    "code": "  const allowedOrigins = [process.env.URL, process.env.DEPLOY_PRIME_URL, process.env.ALLOWED_ORIGIN].filter(Boolean);\n  try {\n    return await handle(req, { client: c, store: kvStore(), ip: context.ip, allowedOrigins });\n  } catch (err) {\n    // Fail closed: if the rate-limit store is unavailable, refuse rather than call the API without limits.\n    return new Response(JSON.stringify({ error: \"The Lab is temporarily unavailable.\" }), { status: 503, headers: { \"content-type\": \"application/json\" } });\n  }\n};\n",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "limit-counter-race",
+   "nodeId": "lab-core",
+   "severity": "medium",
+   "title": "Burst requests can exceed the per-IP and daily limits",
+   "file": "netlify/functions/ask/core.mjs",
+   "lineHint": "225-228",
+   "description": "The hourly, daily and global counters are read, compared and then written back as n + 1 in separate steps. Concurrent requests all read the same n and all pass, so a burst can overshoot the global daily ceiling that is meant to stay under the Gemini free-tier quota.",
+   "suggestedFix": "Use an atomic counter, or Netlify Blobs' conditional writes (onlyIfMatch with the etag) and retry on conflict; at minimum keep some headroom below the real quota.",
+   "line": 225,
+   "verified": true,
+   "context": {
+    "startLine": 222,
+    "code": "  // rate limits (per hashed IP, plus a global daily ceiling)\n  const day = new Date(now).toISOString().slice(0, 10), hour = new Date(now).toISOString().slice(0, 13);\n  const ipk = await sha(ip || \"unknown\");\n  const [h, d, g] = await Promise.all([store.get(`h:${hour}:${ipk}`), store.get(`d:${day}:${ipk}`), store.get(`g:${day}`)]);\n  if ((h?.n || 0) >= LIMITS.perIpPerHour || (d?.n || 0) >= LIMITS.perIpPerDay) return json(429, { error: \"Question limit reached for now. Please try again later.\" }, { \"retry-after\": \"3600\" });\n  if ((g?.n || 0) >= LIMITS.globalPerDay) return json(429, { error: \"The Lab has reached today's question limit. Search results are still shown below.\" }, { \"retry-after\": \"3600\" });\n  await Promise.all([store.set(`h:${hour}:${ipk}`, { n: (h?.n || 0) + 1 }), store.set(`d:${day}:${ipk}`, { n: (d?.n || 0) + 1 }), store.set(`g:${day}`, { n: (g?.n || 0) + 1 })]);\n\n  if (!docs.length) {",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "counters-never-expire",
+   "nodeId": "lab-core",
+   "severity": "low",
+   "title": "Rate-limit keys pile up forever",
+   "file": "netlify/functions/ask/core.mjs",
+   "lineHint": "228",
+   "description": "A new h:{hour}:{ip} and d:{day}:{ip} key is written for every visitor every hour and day, and nothing ever deletes them. The store grows without bound for as long as the site runs.",
+   "suggestedFix": "Store per-day counters in one key per day, or record the date in the value and prune old keys in a scheduled function.",
+   "line": 228,
+   "verified": true,
+   "context": {
+    "startLine": 225,
+    "code": "  const [h, d, g] = await Promise.all([store.get(`h:${hour}:${ipk}`), store.get(`d:${day}:${ipk}`), store.get(`g:${day}`)]);\n  if ((h?.n || 0) >= LIMITS.perIpPerHour || (d?.n || 0) >= LIMITS.perIpPerDay) return json(429, { error: \"Question limit reached for now. Please try again later.\" }, { \"retry-after\": \"3600\" });\n  if ((g?.n || 0) >= LIMITS.globalPerDay) return json(429, { error: \"The Lab has reached today's question limit. Search results are still shown below.\" }, { \"retry-after\": \"3600\" });\n  await Promise.all([store.set(`h:${hour}:${ipk}`, { n: (h?.n || 0) + 1 }), store.set(`d:${day}:${ipk}`, { n: (d?.n || 0) + 1 }), store.set(`g:${day}`, { n: (g?.n || 0) + 1 })]);\n\n  if (!docs.length) {\n    const answer = { status: \"abstained\", grade: \"none\", summary: \"No NASA record or description in Flare AI matches this question, so the Lab will not answer it.\", key_points: [], gaps: [\"No matching documents in the corpus.\"], citations: [], dropped_points: 0, model: null };\n    return json(200, { ...answer, evidence: [] });\n  }",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "claude-no-deadline",
+   "nodeId": "lab-core",
+   "severity": "low",
+   "title": "The Claude path has no deadline",
+   "file": "netlify/functions/ask/core.mjs",
+   "lineHint": "237-245",
+   "description": "The Gemini adapter aborts at 8.5 s to fit Netlify's ~10 s limit, but when only ANTHROPIC_API_KEY is set, client.beta.messages.create runs with no timeout. A slow answer gets the function killed and the visitor sees Netlify's generic error instead of the Lab's message.",
+   "suggestedFix": "Pass a request timeout or an AbortSignal.timeout(8500) to the Anthropic call so both providers fail the same way.",
+   "line": 237,
+   "verified": true,
+   "context": {
+    "startLine": 234,
+    "code": "  let response;\n  const t0 = Date.now();\n  try {\n    response = await client.beta.messages.create({\n      model: MODEL,\n      max_tokens: 6000,\n      betas: [\"server-side-fallback-2026-07-01\"],\n      fallbacks: \"default\",\n      output_config: { effort: \"low\", format: { type: \"json_schema\", schema: SCHEMA } },",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "variants-on-any-400",
+   "nodeId": "model-adapter",
+   "severity": "low",
+   "title": "Any 400 retries all four request variants",
+   "file": "netlify/functions/ask/gemini.mjs",
+   "lineHint": "67-72",
+   "description": "The loop moves to the next variant on every 400, assuming an unsupported field. A 400 for another reason, such as a bad model name, is sent four times and burns most of the 8.5 s deadline before the error reaches the visitor.",
+   "suggestedFix": "Only fall through when the error message names a field (thinking or schema); otherwise stop at the first 400.",
+   "line": 67,
+   "verified": true,
+   "context": {
+    "startLine": 64,
+    "code": "    let res;\n    try {\n      const start = Date.now();\n      for (const v of VARIANTS) {\n        res = await call(params, v, ctl.signal);\n        // Google's servers are sometimes briefly overloaded (500/503): one quick retry if there is time left.\n        if ((res.status === 500 || res.status === 503) && Date.now() - start < 3000) res = await call(params, v, ctl.signal);\n        if (res.status !== 400) break;\n      }",
+    "language": "javascript"
+   }
+  }
+ ],
+ "walkthrough": [
+  {
+   "step": 1,
+   "nodeId": "docs",
+   "title": "Start with the principles",
+   "explanation": "The README lists the non-negotiable rules (no invented numbers, abstain outside tested conditions, never call machine-checked 'verified') and the current data counts. Every screen follows from them.",
+   "whatToReadFirst": "README.md"
+  },
+  {
+   "step": 2,
+   "nodeId": "site-ui",
+   "title": "See how the site renders without a build",
+   "explanation": "index.html loads data/data.js and js/app.js. app.js reads window.FLARE_DATA, builds every view with a small h() helper and switches views on the URL hash.",
+   "whatToReadFirst": "site/js/app.js (top: ROWS, LEVEL and METHOD)"
+  },
+  {
+   "step": 3,
+   "nodeId": "nasa-data",
+   "title": "Understand where each number comes from",
+   "explanation": "The data README maps each CSV to its NASA source and the check it passed, and explains the FLEX encoding quirks and flags.",
+   "whatToReadFirst": "data/README.md"
+  },
+  {
+   "step": 4,
+   "nodeId": "lab-endpoint",
+   "title": "Follow a Lab question to the model",
+   "explanation": "ask.mjs picks the provider and passes the request to handle(), which checks the origin and question, retrieves documents, applies the cache and limits, and calls the model.",
+   "whatToReadFirst": "netlify/functions/ask/ask.mjs"
+  },
+  {
+   "step": 5,
+   "nodeId": "lab-core",
+   "title": "See how answers are kept honest",
+   "explanation": "validate() keeps only citations to documents that were actually sent, drops uncited points, filters page links to known routes and computes the evidence grade with a fixed rule.",
+   "whatToReadFirst": "netlify/functions/ask/core.mjs#validate"
+  },
+  {
+   "step": 6,
+   "nodeId": "lab-endpoint",
+   "title": "First contribution: log unexpected Lab errors",
+   "explanation": "The catch in ask.mjs hides real bugs behind a 'store unavailable' message. Adding one console.error line (without the question) makes Netlify's logs useful; tests/lab_function_test.mjs can cover it.",
+   "whatToReadFirst": "netlify/functions/ask/ask.mjs (catch block)"
+  }
+ ],
+ "stats": {
+  "totalFiles": 169,
+  "analyzedFiles": 10,
+  "analyzedBytes": 93714,
+  "importEdges": 3,
+  "groundedEdges": 2
+ },
+ "generatedBy": {
+  "provider": "curated",
+  "model": "hand-authored from fetched source",
+  "analyzedAt": "2026-11-29T10:10:41.938Z",
+  "note": "Demo analysis written by hand from the same files the pipeline fetched; Stages 1-2 and the grounding pass ran live. Run npm run demos with an API key to regenerate it with the LLM."
+ }
+}

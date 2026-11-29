@@ -1,0 +1,427 @@
+{
+ "summary": "Ghost Circuit is a daily 60-second micro-racing time trial built on Devvit Web for Reddit: every day a deterministic generator seeded with the UTC date builds a new circuit, and players race translucent ghosts of real players' laps. The client is Phaser 3 plus a DOM UI driven by GameApp; one pure-TypeScript RaceSim runs the physics for the game, the autopilot, the tests and the server-side anti-cheat. An Express API (shared by the Devvit server and a standalone local server) validates every submitted lap and stores leaderboards and ghosts in Redis through RunStore.",
+ "techStack": [
+  "TypeScript",
+  "Phaser 3",
+  "Devvit Web",
+  "Express 5",
+  "Redis (Devvit)",
+  "Vite",
+  "Node test runner"
+ ],
+ "nodes": [
+  {
+   "id": "game-app",
+   "label": "Game App Shell",
+   "layer": "frontend",
+   "summary": "GameApp wires everything for game.html: picks the mode (daily, challenge, yesterday's champ, archive, all-time), builds the HUD and modals, loads the ghost roster for the current circuit and handles finishes, PBs and sharing.",
+   "files": [
+    "src/app/GameApp.ts",
+    "src/main.ts",
+    "game.html"
+   ],
+   "keySnippet": {
+    "file": "src/app/GameApp.ts",
+    "code": "    const scene = new RaceScene(\n      {\n        onReady: (s) => this.onSceneReady(s),\n        onFrame: (f) => this.onFrame(f),\n        onStart: () => this.onRaceStart(),\n        onCheckpoint: (i, t, dPb, dT, slot) => this.onCheckpoint(i, t, dPb, dT, slot),\n        onFinish: (r) => void this.onFinish(r),\n        onRestart: () => this.onRestarted(),\n      },\n      this.input,\n      this.audio,\n      this.track,\n    );\n    scene.setStartMode(this.settings.startMode);\n    this.game = new Phaser.Game(createPhaserConfig(Phaser, this.gameEl, [scene]));",
+    "language": "typescript"
+   }
+  },
+  {
+   "id": "race-scene",
+   "label": "Phaser Race Scene",
+   "layer": "frontend",
+   "summary": "The Phaser scene that renders the race: fixed-timestep accumulator, camera, particles, procedural car sprites and synthesized audio, plus keyboard and touch input merged into one controller.",
+   "files": [
+    "src/game/scenes",
+    "src/game/render",
+    "src/game/audio",
+    "src/game/input"
+   ],
+   "keySnippet": null
+  },
+  {
+   "id": "race-sim",
+   "label": "Race Simulation",
+   "layer": "logic",
+   "summary": "Headless, deterministic race: car physics at exactly 60 Hz, ordered checkpoints and the 60 s clock, plus the autopilot that proves every circuit is drivable. All tuning lives in config.ts so the browser, tests and anti-cheat share one set of constants.",
+   "files": [
+    "src/game/race",
+    "src/game/physics",
+    "src/game/ai",
+    "src/game/config.ts"
+   ],
+   "keySnippet": {
+    "file": "src/game/config.ts",
+    "code": "/** Physics ticks per second. Every device simulates at exactly this rate. */\nexport const TICK_RATE = 60;\n/** Fixed physics timestep in milliseconds (16.666…ms). */\nexport const FIXED_DT = 1000 / TICK_RATE;\n/** Fixed physics timestep in seconds. */\nexport const FIXED_DT_S = 1 / TICK_RATE;\n/** Hard limit for one attempt: 60.000 seconds. */\nexport const MAX_TIME_MS = 60_000;\n/** Max ticks a run can last (60s × 60Hz). */\nexport const MAX_TICKS = (MAX_TIME_MS * TICK_RATE) / 1000;\n/** Clamp for the frame accumulator so a background tab can't spiral. */\nexport const MAX_FRAME_DELTA_MS = 250;\n/** Race-clock milliseconds for a given tick (exact for integer ticks). */\nexport const tickToMs = (tick: number): number => (tick * 1000) / TICK_RATE;",
+    "language": "typescript"
+   }
+  },
+  {
+   "id": "track-gen",
+   "label": "Track Generator",
+   "layer": "logic",
+   "summary": "Seeds a PRNG with the date key and builds a valid closed circuit with checkpoints, boost pads and race-clock-synced hazards; Circuits.ts adds the three permanent all-time circuits.",
+   "files": [
+    "src/game/track",
+    "src/game/util"
+   ],
+   "keySnippet": {
+    "file": "src/game/config.ts",
+    "code": "export const TRACK = {\n  /** Resample spacing for the centerline polyline, world units. */\n  STEP: 10,\n  HALF_WIDTH: 90,\n  NARROW_MULT: 0.78,\n  WIDE_MULT: 1.7,\n  ARENA_MULT: 1.3,\n  /** Minimum clear space between the walls of unrelated track sections. */\n  WALL_GAP: 84,\n  /** Minimum centerline radius as a multiple of the local half-width. */\n  MIN_RADIUS_MULT: 1.7,\n  MIN_LENGTH: 7400,\n  MAX_LENGTH: 15000,",
+    "language": "typescript"
+   }
+  },
+  {
+   "id": "ghosts",
+   "label": "Ghost System",
+   "layer": "logic",
+   "summary": "Records laps at 30 Hz, quantizes and varint-encodes them to compact base64url strings, and plays them back as interpolated translucent cars with split deltas.",
+   "files": [
+    "src/game/ghost"
+   ],
+   "keySnippet": {
+    "file": "src/game/config.ts",
+    "code": "export const GHOST = {\n  /** Sample every N physics ticks (2 → 30 Hz). */\n  SAMPLE_EVERY_TICKS: 2,\n  /** Position quantization: 0.1 world units. */\n  POS_SCALE: 10,\n  /** Rotation quantization: 0.01 rad. */\n  ROT_SCALE: 100,\n  MAX_FRAMES: 1900,\n  /** Max ghostData string length accepted by the API (bytes, base64url). */\n  MAX_ENCODED_LENGTH: 24_000,\n  TRAIL_FRAMES: 14,\n  ALPHA: 0.5,\n} as const;",
+    "language": "typescript"
+   }
+  },
+  {
+   "id": "hud-ui",
+   "label": "DOM UI & HUD",
+   "layer": "frontend",
+   "summary": "The in-race HUD, minimap, menus, leaderboard panel, post-run, share and settings modals and toasts. Built with a tiny h() helper that only ever sets user text through textContent.",
+   "files": [
+    "src/ui",
+    "src/styles"
+   ],
+   "keySnippet": {
+    "file": "src/ui/dom.ts",
+    "code": "export function h<K extends keyof HTMLElementTagNameMap>(\n  tag: K,\n  attrs: Attrs = {},\n  ...children: Child[]\n): HTMLElementTagNameMap[K] {\n  const el = document.createElement(tag);\n  for (const [k, v] of Object.entries(attrs)) {\n    if (v === undefined || v === false) continue;\n    if (k === 'class') el.className = String(v);\n    else if (k === 'text') el.textContent = String(v);\n    else el.setAttribute(k, v === true ? '' : String(v));\n  }",
+    "language": "typescript"
+   }
+  },
+  {
+   "id": "splash",
+   "label": "Feed Splash",
+   "layer": "frontend",
+   "summary": "The lightweight inline view shown in the Reddit feed (no Phaser): today's circuit preview with the #1 ghost looping, standings, the next-circuit countdown and incoming challenges, launching the full game.",
+   "files": [
+    "src/splash",
+    "splash.html"
+   ],
+   "keySnippet": {
+    "file": "src/splash/splash.ts",
+    "code": "function wire(): void {\n  $<HTMLButtonElement>('race').addEventListener('click', (e) => {\n    const today = service.today();\n    const archived = !!service.postDateKey && dateKeyToMs(service.postDateKey) < dateKeyToMs(today);\n    if (archived && IS_DEVVIT && service.todayPostId) {\n      openPost(service.todayPostId);\n      return;\n    }\n    launchGame(e);\n  });\n  $<HTMLButtonElement>('secondary').addEventListener('click', (e) => launchGame(e));\n  $<HTMLButtonElement>('accept').addEventListener('click', (e) => {\n    if (!challenge) return;\n    stashPendingChallenge(challenge);\n    launchGame(e, `?date=${challenge.date}&challenge=${challenge.runId}`);",
+    "language": "typescript"
+   }
+  },
+  {
+   "id": "client-services",
+   "label": "Leaderboard Client & Storage",
+   "layer": "data",
+   "summary": "LeaderboardService talks to /api, falls back to a seeded localStorage board when offline and caches PBs; platform.ts bridges Devvit vs browser; storage.ts wraps localStorage so it never throws.",
+   "files": [
+    "src/services"
+   ],
+   "keySnippet": {
+    "file": "src/services/storage.ts",
+    "code": "function backend(): Storage | null {\n  try {\n    const s = globalThis.localStorage;\n    const probe = '__gc_probe__';\n    s.setItem(probe, '1');\n    s.removeItem(probe);\n    return s;\n  } catch {\n    return null;\n  }\n}\n\nconst store = backend();",
+    "language": "typescript"
+   }
+  },
+  {
+   "id": "shared-api",
+   "label": "Shared API & Anti-cheat",
+   "layer": "api",
+   "summary": "Wire types shared by the client and both servers, run-id and challenge-code helpers, time formatting, and runValidation, which replays a ghost against the track to reject impossible laps.",
+   "files": [
+    "src/shared"
+   ],
+   "keySnippet": {
+    "file": "src/shared/api.ts",
+    "code": "/** Random 8-char run id from a crypto source. */\nexport function newRunId(): string {\n  const bytes = new Uint8Array(8);\n  globalThis.crypto.getRandomValues(bytes);\n  let out = '';\n  for (const b of bytes) out += RUN_ID_ALPHABET[b % RUN_ID_ALPHABET.length];\n  return out;\n}\n\nexport function isRunId(value: unknown): value is string {\n  return typeof value === 'string' && RUN_ID_RE.test(value);\n}",
+    "language": "typescript"
+   }
+  },
+  {
+   "id": "servers",
+   "label": "Express API & Servers",
+   "layer": "api",
+   "summary": "One Express router (server/app.ts) serves /api for both the Devvit server (Reddit identity, scheduler and install triggers that post the daily circuit) and the standalone local server (nickname header, file-backed in-memory Redis).",
+   "files": [
+    "server/app.ts",
+    "server/local.ts",
+    "src/server"
+   ],
+   "keySnippet": {
+    "file": "server/app.ts",
+    "code": "      const { dateKey, timeMs, ghostData, share } = body as Record<string, unknown>;\n      if (!isCircuitKey(dateKey)) return send<SubmitRunResponse>(res, 400, { accepted: false, reason: 'invalid circuit' });\n      if (!circuitOpen(dateKey, deps.now())) {\n        return send<SubmitRunResponse>(res, 409, { accepted: false, reason: 'this circuit is closed — race today’s track' });\n      }\n      if (!(await store.allowSubmission(username))) {\n        return send<SubmitRunResponse>(res, 429, { accepted: false, reason: 'slow down' });\n      }\n      const track = generateTrack(dateKey);\n      const verdict = validateRun(track, timeMs, ghostData);\n      if (!verdict.ok) {\n        console.warn(`[api] rejected run from ${username}: ${verdict.reason}`);\n        return send<SubmitRunResponse>(res, 422, { accepted: false, reason: verdict.reason });\n      }\n      const outcome = await store.submit(username, dateKey, timeMs as number, ghostData as string, share === true);",
+    "language": "typescript"
+   }
+  },
+  {
+   "id": "run-store",
+   "label": "Run Store (Redis)",
+   "layer": "data",
+   "summary": "Leaderboard and ghost storage over a minimal Redis interface: a sorted set per circuit, a hash of each player's best run id, run records with TTLs, the submission rate-limit key and the daily post lock.",
+   "files": [
+    "server/RunStore.ts",
+    "server/MemoryRedis.ts"
+   ],
+   "keySnippet": {
+    "file": "server/RunStore.ts",
+    "code": "  /** Store a validated run. Only personal bests enter the leaderboard. */\n  async submit(username: string, dateKey: string, timeMs: number, ghostData: string, share: boolean): Promise<SubmitOutcome | null> {\n    const lbKey = `${P}lb:${dateKey}`;\n    const bestKey = `${P}best:${dateKey}`;\n    const [previous, recordList] = await Promise.all([\n      this.redis.zScore(lbKey, username),\n      this.redis.zRange(lbKey, 0, 0, { by: 'rank' }),\n    ]);\n    const previousBestMs = previous ?? null;\n    const isPersonalBest = previousBestMs === null || timeMs < previousBestMs;\n    if (!isPersonalBest && !share) {\n      return null;\n    }\n    const recordMs = recordList[0]?.score;\n    const isRecord = isPersonalBest && (recordMs === undefined || timeMs < recordMs);",
+    "language": "typescript"
+   }
+  },
+  {
+   "id": "build",
+   "label": "Build & Tooling",
+   "layer": "config",
+   "summary": "npm scripts for local dev, tests, type-checking and Devvit upload; Vite configs for the Devvit and standalone builds; devvit.json for entrypoints, scheduler, menu and triggers.",
+   "files": [
+    "package.json",
+    "vite.config.ts",
+    "vite.local.config.ts",
+    "tsconfig.json",
+    "tsconfig.base.json",
+    "tsconfig.server.json",
+    "devvit.json",
+    "scripts",
+    "tests"
+   ],
+   "keySnippet": {
+    "file": "package.json",
+    "code": "  \"scripts\": {\n    \"dev\": \"node scripts/dev.mjs\",\n    \"dev:client\": \"vite --config vite.local.config.ts\",\n    \"dev:server\": \"tsx watch server/local.ts\",\n    \"server\": \"tsx server/local.ts\",\n    \"build\": \"vite build\",\n    \"build:local\": \"vite build --config vite.local.config.ts\",\n    \"start\": \"npm run build:local && tsx server/local.ts --serve\",\n    \"type-check\": \"tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit\",\n    \"test\": \"tsx --test tests/*.test.ts\",\n    \"login\": \"devvit login\",\n    \"playtest\": \"devvit playtest\",\n    \"deploy\": \"npm run type-check && npm run test && devvit upload\",\n    \"launch\": \"npm run deploy && devvit publish\",\n    \"smoke\": \"node scripts/smoke-e2e.cjs\"",
+    "language": "json"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "game-app->race-scene",
+   "source": "game-app",
+   "target": "race-scene",
+   "label": "creates RaceScene",
+   "animated": false
+  },
+  {
+   "id": "game-app->hud-ui",
+   "source": "game-app",
+   "target": "hud-ui",
+   "label": "builds HUD & modals",
+   "animated": false
+  },
+  {
+   "id": "game-app->client-services",
+   "source": "game-app",
+   "target": "client-services",
+   "label": "boards, PBs, runs",
+   "animated": false
+  },
+  {
+   "id": "game-app->track-gen",
+   "source": "game-app",
+   "target": "track-gen",
+   "label": "generateTrack(date)",
+   "animated": false
+  },
+  {
+   "id": "game-app->ghosts",
+   "source": "game-app",
+   "target": "ghosts",
+   "label": "GhostTimeline",
+   "animated": false
+  },
+  {
+   "id": "game-app->race-sim",
+   "source": "game-app",
+   "target": "race-sim",
+   "label": "tuning constants",
+   "animated": false
+  },
+  {
+   "id": "race-scene->race-sim",
+   "source": "race-scene",
+   "target": "race-sim",
+   "label": "steps the sim at 60 Hz",
+   "animated": true
+  },
+  {
+   "id": "hud-ui->race-scene",
+   "source": "hud-ui",
+   "target": "race-scene",
+   "label": "frame info",
+   "animated": false
+  },
+  {
+   "id": "hud-ui->shared-api",
+   "source": "hud-ui",
+   "target": "shared-api",
+   "label": "formatTime / deltas",
+   "animated": false
+  },
+  {
+   "id": "splash->track-gen",
+   "source": "splash",
+   "target": "track-gen",
+   "label": "today's circuit",
+   "animated": false
+  },
+  {
+   "id": "splash->ghosts",
+   "source": "splash",
+   "target": "ghosts",
+   "label": "#1 ghost preview",
+   "animated": false
+  },
+  {
+   "id": "splash->client-services",
+   "source": "splash",
+   "target": "client-services",
+   "label": "standings",
+   "animated": false
+  },
+  {
+   "id": "client-services->servers",
+   "source": "client-services",
+   "target": "servers",
+   "label": "fetch /api/*",
+   "animated": true
+  },
+  {
+   "id": "servers->shared-api",
+   "source": "servers",
+   "target": "shared-api",
+   "label": "validateRun",
+   "animated": false
+  },
+  {
+   "id": "servers->track-gen",
+   "source": "servers",
+   "target": "track-gen",
+   "label": "regenerates the track",
+   "animated": false
+  },
+  {
+   "id": "servers->run-store",
+   "source": "servers",
+   "target": "run-store",
+   "label": "reads/writes runs",
+   "animated": true
+  },
+  {
+   "id": "run-store->shared-api",
+   "source": "run-store",
+   "target": "shared-api",
+   "label": "RunRecord types",
+   "animated": false
+  }
+ ],
+ "bugs": [
+  {
+   "id": "pb-lost-on-quota",
+   "nodeId": "client-services",
+   "severity": "medium",
+   "title": "Saved PBs vanish when localStorage is full",
+   "file": "src/services/storage.ts",
+   "lineHint": "21",
+   "description": "writeString keeps an in-memory copy when localStorage.setItem throws (quota exceeded, line 32), but readString only reads that copy when no localStorage exists at all. With a working but full localStorage, readString returns the old value, so a PB or setting written this session is silently lost on the next read.",
+   "suggestedFix": "Read the memory copy first: `return memory.get(key) ?? store?.getItem(key) ?? null;` (writeString already keeps memory up to date)."
+  },
+  {
+   "id": "duplicate-daily-post",
+   "nodeId": "servers",
+   "severity": "medium",
+   "title": "Daily post can be created twice",
+   "file": "src/server/posts.ts",
+   "lineHint": "13-18",
+   "description": "When claimPost fails because another invocation holds the lock, ensureDailyPost waits 1.5 s and re-reads the post id. If the first invocation is still inside reddit.submitCustomPost, the id isn't saved yet and the code falls through to create a second post for the same day (scheduler and install trigger firing together is enough).",
+   "suggestedFix": "After the wait, if there is still no post id, return without creating one (or throw so the caller retries later) instead of falling through to submitCustomPost."
+  },
+  {
+   "id": "rate-limit-race",
+   "nodeId": "run-store",
+   "severity": "medium",
+   "title": "Submission rate limit can be bypassed by parallel requests",
+   "file": "server/RunStore.ts",
+   "lineHint": "188-190",
+   "description": "allowSubmission does a get, then a separate set. Two requests from the same user arriving together both see no key and both pass, so the 1.2 s limit only holds for sequential requests.",
+   "suggestedFix": "Make it one atomic step: `const ok = await this.redis.set(key, '1', { nx: true, expiration: ... })` and allow the submission only when the set succeeded (RedisLike already has the nx option)."
+  },
+  {
+   "id": "pb-overwrite-race",
+   "nodeId": "run-store",
+   "severity": "low",
+   "title": "A slower lap can overwrite a faster best",
+   "file": "server/RunStore.ts",
+   "lineHint": "176",
+   "description": "submit reads the previous best (line 157-162) and later writes the new score with an unconditional zAdd. If two submissions for the same user interleave (possible because of the rate-limit race), the slower one can be written last and replace the faster best on the leaderboard.",
+   "suggestedFix": "Re-check the score right before writing, or use a ZADD LT-style conditional update so a score is only ever lowered."
+  },
+  {
+   "id": "comment-spam",
+   "nodeId": "servers",
+   "severity": "low",
+   "title": "Challenge comments have no rate limit",
+   "file": "server/app.ts",
+   "lineHint": "160-178",
+   "description": "POST /api/comment posts a comment as the user every time it is called for one of their runs. Unlike POST /runs, it has no allowSubmission check, so a double click or a script can flood the post with identical challenge comments.",
+   "suggestedFix": "Reuse the store's rate limiter (or a per-run 'already commented' key with a TTL) before calling deps.postComment."
+  },
+  {
+   "id": "run-id-bias",
+   "nodeId": "shared-api",
+   "severity": "low",
+   "title": "Run ids are slightly biased",
+   "file": "src/shared/api.ts",
+   "lineHint": "90",
+   "description": "newRunId maps each random byte with `b % RUN_ID_ALPHABET.length`. 256 isn't a multiple of 31, so the first 8 characters of the alphabet come up about 12% more often. Ids stay hard to guess, but the code reads as uniform when it isn't.",
+   "suggestedFix": "Skip bytes >= 248 (31 × 8) and draw again, or note the bias in a comment."
+  }
+ ],
+ "walkthrough": [
+  {
+   "step": 1,
+   "nodeId": "build",
+   "title": "Read the pitch and the determinism contract",
+   "explanation": "The README explains the daily loop, the four circuits, the ghost types and why the track generator and physics constants must never change after launch without bumping the storage prefix. The npm scripts show how to run the standalone server and the tests.",
+   "whatToReadFirst": "README.md"
+  },
+  {
+   "step": 2,
+   "nodeId": "game-app",
+   "title": "Follow the boot sequence",
+   "explanation": "main.ts creates a GameApp. start() asks the server for the player and date, decides the mode (an incoming challenge, an archived post or today's daily), generates the track and hands it to a new RaceScene inside Phaser.",
+   "whatToReadFirst": "src/app/GameApp.ts#start"
+  },
+  {
+   "step": 3,
+   "nodeId": "race-sim",
+   "title": "Learn why every device sees the same race",
+   "explanation": "Physics runs at a fixed 60 Hz with integer ticks, and every hazard is a function of the race clock. config.ts holds the constants that make the browser, the autopilot and the server validator agree to the tick.",
+   "whatToReadFirst": "src/game/config.ts"
+  },
+  {
+   "step": 4,
+   "nodeId": "servers",
+   "title": "See how a lap is accepted",
+   "explanation": "POST /api/runs checks the user, the circuit and the rate limit, regenerates the track from the date key and replays the ghost through validateRun before anything reaches the leaderboard.",
+   "whatToReadFirst": "server/app.ts (router.post('/runs'))"
+  },
+  {
+   "step": 5,
+   "nodeId": "run-store",
+   "title": "Understand the Redis layout",
+   "explanation": "The header comment lists every key. submit() only adds personal bests to the sorted set, stores the run with a TTL and keeps superseded bests alive for challenge links.",
+   "whatToReadFirst": "server/RunStore.ts#submit"
+  },
+  {
+   "step": 6,
+   "nodeId": "client-services",
+   "title": "First contribution: keep PBs when storage is full",
+   "explanation": "readString ignores the in-memory copy that writeString keeps when localStorage is full. A one-line fix plus a small test in tests/core.test.ts is a good first pull request.",
+   "whatToReadFirst": "src/services/storage.ts#readString"
+  }
+ ]
+}
