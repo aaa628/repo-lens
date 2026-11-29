@@ -23,11 +23,11 @@ export function toMermaid(a: AnalysisResult): string {
     lines.push(`  ${mermaidId(e.source)} ${arrow}|"${esc(e.label)}"| ${mermaidId(e.target)}`);
   }
   lines.push(
-    "  classDef frontend fill:#111111,stroke:#f5f5f5,color:#f5f5f5",
-    "  classDef api fill:#1a0000,stroke:#ff1e1e,color:#ffffff",
-    "  classDef logic fill:#111111,stroke:#b5b5b5,color:#e5e5e5",
-    "  classDef data fill:#1a0505,stroke:#ff7070,color:#ffe5e5",
-    "  classDef config fill:#0b0b0b,stroke:#6f6f6f,color:#bdbdbd",
+    "  classDef frontend fill:#0d0d0d,stroke:#ffffff,color:#ffffff",
+    "  classDef api fill:#0d0d0d,stroke:#d6d6d6,color:#f2f2f2",
+    "  classDef logic fill:#0d0d0d,stroke:#b0b0b0,color:#e5e5e5",
+    "  classDef data fill:#0d0d0d,stroke:#8e8e8e,color:#d6d6d6",
+    "  classDef config fill:#050505,stroke:#6a6a6a,color:#b0b0b0",
   );
   for (const layer of LAYERS) {
     const ids = a.nodes.filter((n) => n.layer === layer).map((n) => mermaidId(n.id));

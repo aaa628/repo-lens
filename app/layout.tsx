@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Geist_Pixel } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
+const sans = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
+// Dot-matrix display face for big readouts; the ELSH axis switches its pixels to round dots (see .font-pixel).
+const pixel = Geist_Pixel({ subsets: ["latin"], axes: ["ELSH"], variable: "--font-geist-pixel", display: "swap" });
 
 const description =
   "Paste a public GitHub repo and get an interactive architecture graph, a grounded bug radar, and a guided walkthrough for new contributors.";
@@ -19,7 +21,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${mono.variable}`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable} ${pixel.variable}`}>
       <body>{children}</body>
     </html>
   );

@@ -20,10 +20,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { download, toMarkdown, toMermaid } from "@/lib/export";
 import type { AnalysisResult } from "@/lib/types";
-import { formatStars, LAYER_STYLE } from "@/lib/ui";
-import GraphCanvas, { type Focus } from "./GraphCanvas";
+import { formatStars, LAYER_STYLE, pad2 } from "@/lib/ui";
+import GraphCanvas, { LAYER_ICON, type Focus } from "./GraphCanvas";
 import Inspector, { type Mode } from "./Inspector";
-import { Logo } from "./Site";
+import { Logo, Wordmark } from "./Site";
 
 export default function Workspace({ data, isDemo }: { data: AnalysisResult; isDemo: boolean }) {
   const [mode, setModeState] = useState<Mode>("architecture");
@@ -136,51 +136,51 @@ export default function Workspace({ data, isDemo }: { data: AnalysisResult; isDe
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
       {/* ---------------- Top bar ---------------- */}
-      <header className="flex h-[52px] shrink-0 items-center gap-3 border-b border-line bg-panel/80 px-3 backdrop-blur sm:px-4">
-        <Link href="/" className="flex items-center gap-2" title="Analyze another repo">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-bg px-3 sm:px-4">
+        <Link href="/" className="flex items-center gap-2.5" title="Analyze another repo">
           <Logo />
-          <span className="text-sm font-semibold tracking-tight max-lg:hidden">RepoLens</span>
+          <span className="max-lg:hidden">
+            <Wordmark />
+          </span>
         </Link>
         <span className="h-5 w-px bg-line max-sm:hidden" />
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
           <a
             href={m.htmlUrl}
             target="_blank"
             rel="noreferrer"
-            className="group flex min-w-0 items-center gap-1.5 font-mono text-[12.5px] text-fg hover:text-signal-200"
+            className="group flex min-w-0 items-center gap-1.5 font-mono text-[12.5px] text-fg hover:text-muted"
           >
             <span className="truncate">
               <span className="text-dim">{m.owner}/</span>
               {m.name}
             </span>
-            <ExternalLink size={11} className="shrink-0 text-dim group-hover:text-signal-300" />
+            <ExternalLink size={11} className="shrink-0 text-dim group-hover:text-fg" />
           </a>
-          <span className="hidden shrink-0 items-center gap-1 rounded border border-line px-1.5 py-0.5 font-mono text-[10.5px] text-muted md:flex">
-            {m.primaryLanguage}
-          </span>
-          <span className="hidden shrink-0 items-center gap-1 rounded border border-line px-1.5 py-0.5 font-mono text-[10.5px] text-muted md:flex">
-            <Star size={10} className="text-zinc-300" /> {formatStars(m.stars)}
-          </span>
-          {isDemo && (
-            <span className="hidden shrink-0 rounded bg-signal-500/15 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-signal-300 xl:block">
-              Demo
+          <span className="hud hidden shrink-0 items-center gap-2 text-dim md:flex">
+            <span>{m.primaryLanguage}</span>
+            <span className="text-line-strong">/</span>
+            <span className="flex items-center gap-1">
+              <Star size={10} /> {formatStars(m.stars)}
             </span>
-          )}
+          </span>
+          {isDemo && <span className="hud hidden shrink-0 border border-line-strong px-1.5 text-[9.5px] text-muted xl:block">Demo</span>}
         </div>
 
-        <nav className="mx-auto flex items-center gap-0.5 rounded-lg border border-line bg-bg/60 p-0.5">
-          {tabs.map(({ id, label, icon: Icon, count }) => (
+        <nav className="mx-auto flex items-stretch self-stretch">
+          {tabs.map(({ id, label, icon: Icon, count }, i) => (
             <button
               key={id}
               onClick={() => setMode(id)}
-              className={`relative flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12.5px] transition ${mode === id ? "text-fg" : "text-dim hover:text-muted"}`}
+              className={`hud relative flex items-center gap-2 px-3 text-[10.5px] transition ${mode === id ? "text-fg" : "text-dim hover:text-muted"}`}
             >
-              {mode === id && <span className="absolute inset-0 rounded-md bg-white/[0.07] ring-1 ring-line-strong" />}
-              <Icon size={13} className="relative" />
-              <span className="relative max-md:hidden">{label}</span>
+              <span className="max-md:hidden">{pad2(i + 1)}</span>
+              <Icon size={13} className="md:hidden" />
+              <span className="max-md:hidden">{label}</span>
               {count !== undefined && count > 0 && (
-                <span className="relative rounded bg-signal-500/15 px-1 font-mono text-[10px] text-signal-400">{count}</span>
+                <span className="bg-signal-500 px-1 text-[9.5px] font-medium tracking-normal text-black">{pad2(count)}</span>
               )}
+              {mode === id && <span className="absolute inset-x-2 -bottom-px h-px bg-white" />}
             </button>
           ))}
         </nav>
@@ -189,7 +189,7 @@ export default function Workspace({ data, isDemo }: { data: AnalysisResult; isDe
           <ExportMenu data={data} />
           <button
             onClick={() => setInspectorOpen((o) => !o)}
-            className="rounded-md p-1.5 text-dim transition hover:bg-white/5 hover:text-fg"
+            className="p-1.5 text-dim transition hover:bg-white/5 hover:text-fg"
             title={inspectorOpen ? "Hide inspector" : "Show inspector"}
           >
             {inspectorOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
@@ -215,7 +215,7 @@ export default function Workspace({ data, isDemo }: { data: AnalysisResult; isDe
         </div>
 
         {inspectorOpen && (
-          <aside className="w-[var(--inspector-w)] shrink-0 overflow-hidden border-l border-line bg-panel [--inspector-w:clamp(340px,30vw,480px)] max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-20 max-md:[--inspector-w:min(100vw,420px)] max-md:shadow-2xl">
+          <aside className="w-[var(--inspector-w)] shrink-0 overflow-hidden border-l border-line bg-bg [--inspector-w:clamp(340px,30vw,480px)] max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-20 max-md:[--inspector-w:min(100vw,420px)] max-md:shadow-2xl">
             <Inspector
               data={data}
               mode={mode}
@@ -235,19 +235,26 @@ export default function Workspace({ data, isDemo }: { data: AnalysisResult; isDe
 
 function Legend() {
   return (
-    <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-260px)] -translate-x-1/2 flex-wrap max-md:hidden items-center gap-x-3 gap-y-1 rounded-md border border-line bg-black/80 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] backdrop-blur">
-      {Object.values(LAYER_STYLE).map(({ label, color }) => (
-        <span key={label} className="flex items-center gap-1.5 text-muted">
-          <span className="size-2 rounded-[2px]" style={{ background: color }} />
-          {label}
-        </span>
-      ))}
+    <div className="hud pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-260px)] flex-wrap items-center gap-x-3 gap-y-1 border border-line bg-black/85 px-2.5 py-1.5 text-[9.5px] backdrop-blur max-md:hidden">
+      {(Object.keys(LAYER_STYLE) as (keyof typeof LAYER_STYLE)[]).map((k) => {
+        const { label, color } = LAYER_STYLE[k];
+        const Icon = LAYER_ICON[k];
+        return (
+          <span key={k} className="flex items-center gap-1.5 text-muted">
+            <Icon size={11} style={{ color }} />
+            {label}
+          </span>
+        );
+      })}
       <span className="h-3 w-px bg-line" />
       <span className="flex items-center gap-1.5 text-muted">
-        <span className="h-[2px] w-4 bg-signal-500 shadow-[0_0_6px_#ff1e1e]" /> import-verified
+        <span className="h-px w-5 bg-white shadow-[0_0_6px_#fff]" /> import-verified
       </span>
       <span className="flex items-center gap-1.5 text-muted">
-        <span className="h-[2px] w-4 bg-white/70" /> inferred
+        <span className="h-px w-5 bg-[repeating-linear-gradient(90deg,#9c9c9c_0_3px,transparent_3px_6px)]" /> inferred
+      </span>
+      <span className="flex items-center gap-1.5 text-muted">
+        <span className="size-2 bg-signal-500" /> finding
       </span>
     </div>
   );
@@ -286,14 +293,14 @@ function ExportMenu({ data }: { data: AnalysisResult }) {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 rounded-md border border-line bg-panel-2 px-2.5 py-1 text-[12.5px] text-muted transition hover:border-line-strong hover:text-fg"
+        className="hud flex items-center gap-1.5 border border-line px-2.5 py-1 text-[10.5px] text-muted transition hover:border-white hover:text-fg"
       >
         <Download size={13} />
         <span className="max-sm:hidden">Export</span>
         <ChevronDown size={12} className="max-sm:hidden" />
       </button>
       {open && (
-        <div className="fade-in absolute right-0 top-full z-50 mt-1.5 w-52 overflow-hidden rounded-lg border border-line-strong bg-panel-2 p-1 shadow-2xl">
+        <div className="fade-in absolute right-0 top-full z-50 mt-1.5 w-52 overflow-hidden border border-line-strong bg-black p-1 shadow-2xl">
           {items.map((it) => (
             <button
               key={it.hint + it.label}
@@ -301,11 +308,11 @@ function ExportMenu({ data }: { data: AnalysisResult }) {
                 it.run();
                 if (!it.keepOpen) setOpen(false);
               }}
-              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] text-zinc-300 hover:bg-white/[0.06] hover:text-fg"
+              className="group flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] text-neutral-300 hover:bg-white hover:text-black"
             >
-              <it.icon size={13} className="text-dim" />
+              <it.icon size={13} className="text-dim group-hover:text-black" />
               {it.label}
-              <span className="ml-auto font-mono text-[10.5px] text-dim">{it.hint}</span>
+              <span className="ml-auto font-mono text-[10.5px] text-dim group-hover:text-black/60">{it.hint}</span>
             </button>
           ))}
         </div>

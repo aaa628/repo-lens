@@ -12,6 +12,7 @@ import {
   Position,
   ReactFlow,
   useReactFlow,
+  useViewport,
   type Edge,
   type EdgeProps,
   type Node,
@@ -30,7 +31,7 @@ const NODE_H = 84;
 const STEP = 900;
 const DRAW = 1150;
 
-const LAYER_ICON: Record<Layer, typeof Monitor> = {
+export const LAYER_ICON: Record<Layer, typeof Monitor> = {
   frontend: Monitor,
   api: Webhook,
   logic: Cpu,
@@ -146,45 +147,47 @@ const ArchCard = memo(function ArchCard({ data }: NodeProps<CardNode>) {
   const layer = LAYER_STYLE[node.layer];
   const Icon = LAYER_ICON[node.layer];
   return (
-    <div className="relative transition-[opacity,filter] duration-300" style={{ width: NODE_W, height: NODE_H, opacity: dimmed ? 0.18 : 1, filter: dimmed ? "grayscale(1)" : undefined }}>
-      <Handle type="target" position={Position.Left} className="!size-1.5 !min-h-0 !min-w-0 !border-0 !bg-white/30" />
-      <Handle type="source" position={Position.Right} className="!size-1.5 !min-h-0 !min-w-0 !border-0 !bg-white/30" />
+    <div className="relative transition-[opacity,filter] duration-300" style={{ width: NODE_W, height: NODE_H, opacity: dimmed ? 0.16 : 1 }}>
+      <Handle type="target" position={Position.Left} className="!size-1.5 !min-h-0 !min-w-0 !rounded-none !border-0 !bg-white/40" />
+      <Handle type="source" position={Position.Right} className="!size-1.5 !min-h-0 !min-w-0 !rounded-none !border-0 !bg-white/40" />
 
       {/* key={run} remounts the card so the ignite animation replays on every trace run */}
-      <div key={run} className="node-ignite relative flex h-full items-center gap-3 rounded-xl border bg-[#0a0a0a] px-3" style={{ ["--ignite" as string]: `${ignite}ms` }}>
+      <div key={run} className="node-ignite relative flex h-full items-center gap-3 border bg-black px-3" style={{ ["--ignite" as string]: `${ignite}ms` }}>
         <div
-          className="tile-ignite grid size-11 shrink-0 place-items-center rounded-lg border"
-          style={{ ["--ignite" as string]: `${ignite}ms`, borderColor: `${layer.color}40`, background: layer.bg }}
+          className="tile-ignite grid size-11 shrink-0 place-items-center border"
+          style={{ ["--ignite" as string]: `${ignite}ms`, borderColor: `${layer.color}55`, background: layer.bg }}
         >
-          <Icon size={19} style={{ color: layer.color }} strokeWidth={1.75} />
+          <Icon size={19} style={{ color: layer.color }} strokeWidth={1.5} />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-zinc-500">
+          <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-neutral-500">
             <span style={{ color: layer.color }}>{layer.label}</span>
-            <span>·</span>
-            <span className="tabular-nums">{node.fileCount} {node.fileCount === 1 ? "file" : "files"}</span>
+            <span>/</span>
+            <span className="tabular-nums">{String(node.fileCount).padStart(2, "0")} {node.fileCount === 1 ? "file" : "files"}</span>
           </div>
-          <div className="mt-0.5 truncate text-[13.5px] font-semibold tracking-tight text-white">{node.label}</div>
-          <div className="truncate font-mono text-[10.5px] text-zinc-500">{node.files[0] ?? "external"}</div>
+          <div className="mt-0.5 truncate text-[13.5px] font-medium tracking-[-0.01em] text-white">{node.label}</div>
+          <div className="truncate font-mono text-[10px] text-neutral-500">{node.files[0] ?? "external"}</div>
         </div>
-        <div className="absolute right-2 top-2 flex items-center gap-1">
+        <div className="absolute right-1.5 top-1.5 flex items-center gap-1">
           {stepBadge !== undefined && (
-            <span className="grid size-5 place-items-center rounded-[4px] bg-white font-mono text-[10px] font-bold text-black">{stepBadge}</span>
+            <span className="grid size-5 place-items-center bg-white font-mono text-[10px] font-bold text-black">{stepBadge}</span>
           )}
           {bugCount > 0 && (
-            <span className="flex items-center gap-1 rounded-[3px] bg-signal-500 px-1.5 py-[1px] font-mono text-[9.5px] font-bold uppercase text-black">
+            <span className="flex items-center gap-1 bg-signal-500 px-1.5 py-[1px] font-mono text-[9.5px] font-bold uppercase text-black">
               <Bug size={10} strokeWidth={2.5} /> {bugCount}
             </span>
           )}
         </div>
       </div>
 
-      {/* selection / tour glow lives on its own layer so it never fights the ignite animation */}
+      {/* selection / tour reticle lives on its own layer so it never fights the ignite animation */}
       <div
-        className="pointer-events-none absolute inset-0 rounded-xl transition-shadow duration-300"
-        style={{
-          boxShadow: active ? "0 0 0 1.5px #ffffff, 0 0 30px 2px rgba(255,255,255,0.35), 0 0 70px 6px rgba(255,30,30,0.35)" : "none",
-        }}
+        className={`brackets pointer-events-none absolute -inset-[7px] transition-opacity duration-300 [--bk:#fff] [--bk-s:10px] ${active ? "opacity-100" : "opacity-0"}`}
+        style={{ filter: "drop-shadow(0 0 6px rgba(255,255,255,0.6))" }}
+      />
+      <div
+        className="pointer-events-none absolute inset-0 transition-shadow duration-300"
+        style={{ boxShadow: active ? "0 0 0 1px #ffffff, 0 0 40px 0 rgba(255,255,255,0.28)" : "none" }}
       />
     </div>
   );
@@ -211,40 +214,50 @@ function Spark({ path, begin, dur, repeat, r, color }: { path: string; begin: nu
 }
 
 function FlowEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<FlowEdge>) {
-  const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 14, offset: 22 });
+  const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 0, offset: 22 });
   const d = data!;
-  const color = d.grounded ? "#ff1e1e" : "#f5f5f5";
-  const width = d.emphasized ? 2.4 : 1.6;
+  const width = d.emphasized ? 1.8 : 1.2;
+  const timing = { ["--delay" as string]: `${d.delay}ms`, ["--draw" as string]: `${DRAW}ms` };
   return (
-    <g style={{ opacity: d.dimmed ? 0.08 : 1, transition: "opacity 300ms" }}>
-      <path d={path} fill="none" stroke="rgba(255,255,255,0.11)" strokeWidth={1.2} />
-      <path
-        key={d.run}
-        id={id}
-        d={path}
-        pathLength={1}
-        className={d.motion ? "edge-trace" : undefined}
-        fill="none"
-        stroke={color}
-        strokeWidth={width}
-        strokeLinecap="round"
-        strokeOpacity={d.grounded ? 1 : 0.75}
-        style={{
-          ["--delay" as string]: `${d.delay}ms`,
-          ["--draw" as string]: `${DRAW}ms`,
-          filter: `drop-shadow(0 0 ${d.emphasized ? 6 : 3}px ${d.grounded ? "rgba(255,30,30,0.9)" : "rgba(255,255,255,0.6)"})`,
-        }}
-      />
+    <g style={{ opacity: d.dimmed ? 0.07 : 1, transition: "opacity 300ms" }}>
+      <path d={path} fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth={1} />
+      {d.grounded ? (
+        // Import-verified: a solid white line that draws itself in.
+        <path
+          key={d.run}
+          id={id}
+          d={path}
+          pathLength={1}
+          className={d.motion ? "edge-trace" : undefined}
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth={width}
+          style={{ ...timing, filter: `drop-shadow(0 0 ${d.emphasized ? 5 : 2.5}px rgba(255,255,255,0.75))` }}
+        />
+      ) : (
+        // Inferred: dashed grey; dashes can't also carry the draw-in, so it fades in behind the spark.
+        <path
+          key={d.run}
+          id={id}
+          d={path}
+          className={d.motion ? "edge-fade" : undefined}
+          fill="none"
+          stroke={d.emphasized ? "#d6d6d6" : "#8a8a8a"}
+          strokeWidth={width}
+          strokeDasharray="3 4"
+          style={timing}
+        />
+      )}
       {d.motion && !d.dimmed && (
         <g key={`s${d.run}`}>
-          <Spark path={path} begin={d.delay} dur={DRAW} r={3.2} color="#ffffff" />
-          <Spark path={path} begin={d.delay + DRAW + 300 + (d.delay % 900)} dur={2600} repeat r={1.9} color={color} />
+          <Spark path={path} begin={d.delay} dur={DRAW} r={2.8} color="#ffffff" />
+          <Spark path={path} begin={d.delay + DRAW + 300 + (d.delay % 900)} dur={2600} repeat r={1.7} color={d.grounded ? "#ffffff" : "#9c9c9c"} />
         </g>
       )}
       {d.showLabel && !d.dimmed && (
         <EdgeLabelRenderer>
           <div
-            className={`nodrag nopan pointer-events-none absolute rounded-[3px] border bg-black px-1.5 py-[1px] font-mono text-[9.5px] ${d.emphasized ? "border-signal-500/60 text-white" : "border-white/10 text-zinc-400"}`}
+            className={`nodrag nopan pointer-events-none absolute border bg-black px-1.5 py-[1px] font-mono text-[9.5px] ${d.emphasized ? "border-white/70 text-white" : "border-white/10 text-neutral-400"}`}
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
           >
             {d.label}
@@ -366,13 +379,13 @@ export default function GraphCanvas({
         proOptions={{ hideAttribution: true }}
         forceColorMode="dark"
       >
-        <Background variant={BackgroundVariant.Dots} gap={22} size={1.1} color="rgba(255,255,255,0.07)" />
+        <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="rgba(255,255,255,0.1)" />
         <MiniMap
           pannable
           zoomable
           nodeColor={(n) => LAYER_STYLE[(n as CardNode).data.node.layer].color}
           nodeStrokeWidth={0}
-          nodeBorderRadius={4}
+          nodeBorderRadius={0}
           className="!bg-black max-md:!hidden"
         />
         <TracePanel
@@ -381,34 +394,56 @@ export default function GraphCanvas({
           links={data.edges.length}
           onReplay={() => setRun((r) => r + 1)}
         />
+        <ViewportReadout />
         <CameraController ready={ready} focus={focus} positions={positions} roots={plan.roots} run={run} duration={reduced ? 0 : Math.min(plan.total * 0.8, 4200)} />
       </ReactFlow>
-      {/* CRT texture from the reference palette: faint scanlines + vignette, never interactive */}
-      <div className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(0deg,rgba(255,255,255,0.022)_0px,rgba(255,255,255,0.022)_1px,transparent_1px,transparent_3px)]" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(0,0,0,0.55)_100%)]" />
+      {/* HUD frame: vignette + corner brackets around the canvas, never interactive */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(0,0,0,0.6)_100%)]" />
+      <div className="brackets pointer-events-none absolute inset-2 [--bk:rgba(255,255,255,0.35)] [--bk-s:14px]" />
     </div>
   );
 }
 
 function TracePanel({ running, nodes, links, onReplay }: { running: boolean; nodes: number; links: number; onReplay: () => void }) {
   const rf = useReactFlow();
-  const btn = "grid size-7 place-items-center text-zinc-400 transition hover:bg-white/10 hover:text-white";
+  const btn = "grid size-7 place-items-center text-neutral-400 transition hover:bg-white hover:text-black";
   return (
-    <Panel position="top-right" className="!m-3 flex items-center gap-2">
-      <div className="hidden items-center gap-2 rounded-md border border-white/10 bg-black/80 px-2.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-zinc-400 backdrop-blur sm:flex">
-        <span className={`size-1.5 rounded-full ${running ? "animate-pulse bg-signal-500 shadow-[0_0_8px_#ff1e1e]" : "bg-white/40"}`} />
-        {running ? "tracing" : "trace complete"} · {nodes} modules · {links} links
+    <Panel position="top-right" className="!m-4 flex items-center gap-2">
+      <div className="hud hidden items-center gap-2 border border-white/10 bg-black/85 px-2.5 py-1.5 text-neutral-400 backdrop-blur sm:flex">
+        <span className={`size-1.5 ${running ? "blink bg-white shadow-[0_0_8px_#fff]" : "bg-white/40"}`} />
+        {running ? "Tracing" : "Trace complete"} / {String(nodes).padStart(2, "0")} modules / {String(links).padStart(2, "0")} links
       </div>
       <button
         onClick={onReplay}
-        className="flex items-center gap-1.5 rounded-md border border-signal-500/50 bg-signal-500/10 px-2.5 py-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-signal-300 transition hover:bg-signal-500 hover:text-black"
+        className="hud flex items-center gap-1.5 bg-white px-2.5 py-1.5 font-medium text-black transition hover:bg-neutral-300"
       >
-        <Play size={11} strokeWidth={2.5} /> Run trace
+        <Play size={10} strokeWidth={2.5} fill="currentColor" /> Run trace
       </button>
-      <div className="flex overflow-hidden rounded-md border border-white/10 bg-black/80 backdrop-blur">
+      <div className="flex border border-white/10 bg-black/85 backdrop-blur">
         <button className={btn} onClick={() => rf.zoomIn({ duration: 200 })} aria-label="Zoom in"><Plus size={13} /></button>
         <button className={btn} onClick={() => rf.zoomOut({ duration: 200 })} aria-label="Zoom out"><Minus size={13} /></button>
         <button className={btn} onClick={() => rf.fitView({ padding: 0.18, duration: 500 })} aria-label="Fit view"><Maximize size={12} /></button>
+      </div>
+    </Panel>
+  );
+}
+
+/** Live camera telemetry in the corner, like a survey instrument. */
+function ViewportReadout() {
+  const { x, y, zoom } = useViewport();
+  const f = (v: number) => `${v < 0 ? "-" : "+"}${Math.abs(v).toFixed(1).padStart(6, "0")}`;
+  return (
+    <Panel position="top-left" className="!m-4 hidden md:block">
+      <div className="hud pointer-events-none space-y-0.5 text-[9.5px] tabular-nums text-neutral-500">
+        <div>
+          <span className="text-neutral-300">Cam.x</span> {f(-x / zoom)}
+        </div>
+        <div>
+          <span className="text-neutral-300">Cam.y</span> {f(-y / zoom)}
+        </div>
+        <div>
+          <span className="text-neutral-300">Zoom</span> {zoom.toFixed(2)}×
+        </div>
       </div>
     </Panel>
   );
