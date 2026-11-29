@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import AnalyzeForm from "@/components/AnalyzeForm";
 import { ArchViz, RadarViz, SelectionChart, TourViz } from "@/components/DotViz";
-import { DemoTable, SectionLabel, SiteFooter, SiteHeader } from "@/components/Site";
+import { DemoGallery, DemoPicks, SectionLabel, SiteFooter, SiteHeader } from "@/components/Site";
 import Terrain from "@/components/Terrain";
 import { getDemoStats } from "@/lib/demoStats";
 import { pad2 } from "@/lib/ui";
@@ -95,7 +95,11 @@ export default function Home() {
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black to-transparent" />
             </div>
 
-            <DemoTable stats={stats} className="resolve relative z-10 self-start border border-line bg-black/80 p-3 backdrop-blur-sm max-lg:-mt-6 lg:mt-1" />
+            <DemoPicks
+              stats={stats}
+              slugs={["axios", "gin", "flask", "ghost-circuit"]}
+              className="resolve relative z-10 self-start border border-line bg-black/80 p-3 backdrop-blur-sm max-lg:-mt-6 lg:mt-1"
+            />
           </div>
 
           {/* Bottom readouts */}
@@ -112,10 +116,18 @@ export default function Home() {
           </div>
         </section>
 
+        {/* ---------------- Demo gallery ---------------- */}
+        <section id="demos" className="scroll-mt-16 border-t border-line px-4 py-24 sm:px-6">
+          <div className="mx-auto max-w-[1400px] md:pl-14">
+            <SectionLabel index={2} title="Demos" aside={`${stats.length} repos · instant · no key`} />
+            <DemoGallery stats={stats} />
+          </div>
+        </section>
+
         {/* ---------------- What you get ---------------- */}
         <section className="border-t border-line px-4 py-24 sm:px-6">
           <div className="mx-auto max-w-[1400px] md:pl-14">
-            <SectionLabel index={2} title="Output" aside="Three views, one analysis" />
+            <SectionLabel index={3} title="Output" aside="Three views, one analysis" />
             <div className="grid grid-cols-1 border-l border-t border-line md:grid-cols-3">
               {FEATURES.map(({ viz: Viz, title, text }, i) => (
                 <div key={title} className="border-b border-r border-line p-6">
@@ -168,7 +180,7 @@ export default function Home() {
         {/* ---------------- Pipeline ---------------- */}
         <section className="border-t border-line px-4 py-24 sm:px-6">
           <div className="mx-auto max-w-[1400px] md:pl-14">
-            <SectionLabel index={3} title="Pipeline" aside="Model output, checked against the repo" />
+            <SectionLabel index={4} title="Pipeline" aside="Model output, checked against the repo" />
             <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
               <div>
                 <h2 className="max-w-md text-[clamp(1.8rem,3.2vw,2.6rem)] font-light leading-[1.05] tracking-[-0.03em]">

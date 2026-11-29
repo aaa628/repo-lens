@@ -12,6 +12,7 @@ export type DemoStats = DemoEntry & {
   verifiedLinks: number;
   findings: number;
   language: string;
+  stars: number;
 };
 
 /**
@@ -31,6 +32,7 @@ export function getDemoStats(): DemoStats[] {
       verifiedLinks: a.edges.filter((e) => e.grounded).length,
       findings: a.bugs.length,
       language: a.repoMeta.primaryLanguage,
+      stars: a.repoMeta.stars,
     };
   });
 }

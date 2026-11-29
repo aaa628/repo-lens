@@ -1,8 +1,8 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { DEMO_GROUPS, DEMOS } from "@/lib/demos";
 import type { DemoStats } from "@/lib/demoStats";
-import { pad2 } from "@/lib/ui";
+import { formatStars, pad2 } from "@/lib/ui";
 
 export const SOURCE_URL = "https://github.com/aaa628/repo-lens";
 
@@ -124,63 +124,105 @@ export function DemoLinks() {
   );
 }
 
-/** HUD data table of the instant demos with their real analysis numbers. */
-export function DemoTable({ stats, className = "" }: { stats: DemoStats[]; className?: string }) {
+/** Verified share of a demo's links as a row of dots: filled = import-verified. */
+function LinkDots({ verified, total }: { verified: number; total: number }) {
   return (
-    <div id="demos" className={`scroll-mt-16 ${className}`}>
+    <span aria-hidden className="flex flex-wrap gap-[3px]">
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className={`size-[5px] ${i < verified ? "bg-current" : "border border-current opacity-40"}`} />
+      ))}
+    </span>
+  );
+}
+
+/** The demo gallery: one card per repo, grouped, most-starred first (the order of lib/demos.ts). */
+export function DemoGallery({ stats }: { stats: DemoStats[] }) {
+  return (
+    <div className="space-y-12">
+      {DEMO_GROUPS.map((group) => {
+        const cards = stats.filter((d) => d.group === group);
+        return (
+          <div key={group}>
+            <div className="hud mb-3 flex items-center gap-3 text-muted">
+              <span className="text-fg">{group}</span>
+              <span className="h-px flex-1 bg-line" />
+              <span className="text-dim">{pad2(cards.length)}</span>
+            </div>
+            <ul className="grid grid-cols-1 border-l border-t border-line sm:grid-cols-2 lg:grid-cols-4">
+              {cards.map((d) => {
+                const [owner, name] = d.repo.split("/");
+                return (
+                  <li key={d.slug} className="border-b border-r border-line">
+                    <Link
+                      href={`/analyze?demo=${d.slug}`}
+                      className="group flex h-full flex-col p-5 transition-colors hover:bg-white hover:text-black"
+                    >
+                      <div className="hud flex items-center justify-between text-dim group-hover:text-black/60">
+                        <span>{d.language}</span>
+                        <span>★ {formatStars(d.stars)}</span>
+                      </div>
+                      <div className="mt-6 font-mono text-[12px] text-dim group-hover:text-black/60">{owner}/</div>
+                      <div className="truncate text-[26px] font-light leading-tight tracking-[-0.02em]">{name}</div>
+                      <p className="mt-1 text-[13px] text-muted group-hover:text-black/70">{d.blurb}</p>
+                      <div className="mt-auto border-t border-line pt-3 group-hover:border-black/20">
+                        <div title={`${d.verifiedLinks} of ${d.links} module links import-verified`}>
+                          <LinkDots verified={d.verifiedLinks} total={d.links} />
+                        </div>
+                        <dl className="mt-3 grid grid-cols-3 gap-2">
+                          {[
+                            { label: "Modules", value: pad2(d.modules), alarm: false },
+                            { label: "Verified", value: `${d.verifiedLinks}/${d.links}`, alarm: false },
+                            // Red is the alarm channel: only repos with findings get it.
+                            { label: d.findings === 1 ? "Finding" : "Findings", value: pad2(d.findings), alarm: d.findings > 0 },
+                          ].map((m) => (
+                            <div key={m.label}>
+                              <dd className={`font-mono text-[15px] tabular-nums ${m.alarm ? "text-signal-400 group-hover:text-signal-600" : ""}`}>{m.value}</dd>
+                              <dt className="hud text-[9px] text-dim group-hover:text-black/60">{m.label}</dt>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                      <span className="hud mt-4 flex items-center gap-1.5 text-dim group-hover:text-black">
+                        Open demo <ArrowUpRight size={11} />
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Compact hero panel: a few one-click demos and a jump to the full gallery. */
+export function DemoPicks({ stats, slugs, className = "" }: { stats: DemoStats[]; slugs: string[]; className?: string }) {
+  const picks = slugs.map((s) => stats.find((d) => d.slug === s)).filter((d): d is DemoStats => !!d);
+  return (
+    <div className={className}>
       <div className="hud mb-2 flex items-center justify-between text-muted">
-        <span>
-          <span className="text-fg">Demo index</span> / {pad2(stats.length)} repos
-        </span>
+        <span className="text-fg">Try a demo</span>
         <span className="text-dim">Instant · no key</span>
       </div>
-      <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
-        <thead>
-          <tr className="hud border-y border-line text-left text-[9.5px] text-dim">
-            <th className="py-1.5 pr-2 font-normal">Repo</th>
-            <th className="py-1.5 pr-2 text-right font-normal" title="Files read / files in tree">Read</th>
-            <th className="py-1.5 pr-2 text-right font-normal" title="Import-verified links / all links">Links ✓</th>
-            <th className="py-1.5 text-right font-normal">Bugs</th>
-          </tr>
-        </thead>
-        {DEMO_GROUPS.map((group) => {
-          const rows = stats.filter((d) => d.group === group);
-          return (
-            <tbody key={group}>
-              <tr className="hud border-b border-line text-[9.5px] text-muted">
-                <th colSpan={4} className="pt-3 pb-1.5 text-left font-normal">
-                  <span className="text-fg">{group}</span> / {pad2(rows.length)}
-                </th>
-              </tr>
-              {rows.map((d) => (
-                <tr key={d.slug} className="group relative border-b border-line transition-colors hover:bg-white hover:text-black">
-                  <td className="max-w-[200px] py-2 pr-2">
-                    {/* The link's ::after stretches over the whole row so every cell is clickable. */}
-                    <Link href={`/analyze?demo=${d.slug}`} className="block truncate after:absolute after:inset-0">
-                      {d.repo}
-                    </Link>
-                    <span className="block truncate text-[10px] text-dim group-hover:text-black/50">
-                      {d.language} · {d.blurb}
-                    </span>
-                  </td>
-                  <td className="py-2 pr-2 text-right">
-                    {d.analyzedFiles}
-                    <span className="text-dim group-hover:text-black/50">/{d.totalFiles}</span>
-                  </td>
-                  <td className="py-2 pr-2 text-right">
-                    {d.verifiedLinks}
-                    <span className="text-dim group-hover:text-black/50">/{d.links}</span>
-                  </td>
-                  {/* Red is the alarm channel: only repos with findings get it. */}
-                  <td className={`py-2 text-right ${d.findings ? "text-signal-400 group-hover:text-signal-600" : "text-dim group-hover:text-black/50"}`}>
-                    {pad2(d.findings)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          );
-        })}
-      </table>
+      <ul className="border-t border-line">
+        {picks.map((d) => (
+          <li key={d.slug} className="border-b border-line">
+            <Link
+              href={`/analyze?demo=${d.slug}`}
+              className="group flex items-center gap-3 px-1 py-2.5 font-mono text-[12px] transition hover:bg-white hover:text-black"
+            >
+              <span className="truncate">{d.repo}</span>
+              <span className="ml-auto shrink-0 text-dim group-hover:text-black/60">{d.language}</span>
+              <ArrowUpRight size={12} className="shrink-0" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <a href="#demos" className="hud mt-3 inline-flex items-center gap-2 border-b border-white pb-1 text-fg hover:text-muted">
+        Browse all {stats.length} demos <ArrowRight size={12} />
+      </a>
     </div>
   );
 }
