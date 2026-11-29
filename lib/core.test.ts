@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { parseRepoUrl } from "./github";
 import { synthesizeWithGemini } from "./llm/gemini";
+import { synthesizeWithOpenAI } from "./llm/openai";
 import { parseImports } from "./parser";
 import { allowAnalysis, MAX_ANALYSES_PER_HOUR } from "./rateLimit";
 
@@ -83,4 +84,26 @@ test("Gemini adapter sends a clean JSON Schema and validates the reply", async (
   assert.equal(calls, 2);
   t.mock.method(globalThis, "fetch", reply(429, { error: { message: "quota" } }));
   await assert.rejects(synthesizeWithGemini({ system: "", user: "" }, () => {}), /rate limit or quota/);
+});
+
+test("OpenAI adapter speaks Chat Completions, so OPENAI_BASE_URL can point at NVIDIA", async (t) => {
+  Object.assign(process.env, { OPENAI_API_KEY: "nvapi-test", OPENAI_BASE_URL: "https://integrate.api.nvidia.com/v1", OPENAI_MODEL: "some/model" });
+  const analysis = JSON.parse(readFileSync("demos-src/flare-ai.json", "utf8"));
+  let url = "", body: Record<string, any> = {}, auth = "";
+  t.mock.method(globalThis, "fetch", async (u: string | URL | Request, init?: RequestInit) => {
+    url = String(u);
+    body = JSON.parse(String(init!.body));
+    auth = new Headers(init!.headers).get("authorization") ?? "";
+    return new Response(
+      JSON.stringify({ id: "x", object: "chat.completion", created: 0, model: "some/model",
+        choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(analysis) } }] }),
+      { headers: { "content-type": "application/json" } },
+    );
+  });
+  const out = await synthesizeWithOpenAI({ system: "sys", user: "usr" }, () => {});
+  assert.equal(url, "https://integrate.api.nvidia.com/v1/chat/completions");
+  assert.equal(auth, "Bearer nvapi-test");
+  assert.equal(body.model, "some/model");
+  assert.equal(body.response_format.type, "json_schema");
+  assert.equal(out.analysis.nodes.length, analysis.nodes.length);
 });

@@ -22,7 +22,7 @@ npm run demos -- <github-url> <slug> [--analysis demos-src/<slug>.json --model "
 
 There is one small test file (`lib/core.test.ts`) and no linter. Verify changes with `npm test`, `npm run typecheck`, `npm run build`, and `npm run ingest` for pipeline changes. UI changes need a browser check (`/analyze?demo=<slug>` loads a workspace without an API key).
 
-Env (see `.env.example`): `LLM_PROVIDER` (`anthropic` default | `openai` | `gemini`), `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (default `claude-opus-5-5`), `ANTHROPIC_EFFORT` (default `medium`), `OPENAI_API_KEY`/`OPENAI_MODEL`, `GEMINI_API_KEY`/`GEMINI_MODEL` (default `gemini-flash-latest`), `GITHUB_TOKEN` (optional, raises the rate limit).
+Env (see `.env.example`): `LLM_PROVIDER` (`anthropic` default | `openai` | `gemini`), `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (default `claude-opus-5-5`), `ANTHROPIC_EFFORT` (default `medium`), `OPENAI_API_KEY`/`OPENAI_MODEL`/`OPENAI_BASE_URL` (any OpenAI-compatible API, e.g. NVIDIA; the adapter uses Chat Completions, not the Responses API), `GEMINI_API_KEY`/`GEMINI_MODEL` (default `gemini-flash-latest`), `GITHUB_TOKEN` (optional, raises the rate limit).
 
 ## Version caveats
 
