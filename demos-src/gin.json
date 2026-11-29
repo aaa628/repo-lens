@@ -1,0 +1,243 @@
+{
+ "summary": "Gin is a high-performance HTTP web framework for Go. An Engine embeds a RouterGroup, stores routes in per-method radix trees and pools Context objects; each request walks the tree, runs the matched handler chain and writes through a response writer. Binding decodes JSON, XML, YAML, TOML, form and other bodies into structs with validation; Render writes JSON, HTML, XML and more; a codec layer lets you swap the JSON library at build time.",
+ "techStack": [
+  "Go",
+  "net/http",
+  "httprouter-style radix tree",
+  "go-playground/validator",
+  "bytedance/sonic",
+  "goccy/go-json",
+  "jsoniter"
+ ],
+ "nodes": [
+  {
+   "id": "engine",
+   "label": "Engine & Router",
+   "layer": "api",
+   "summary": "gin.New/Default build an Engine: route trees per method, middleware, trusted proxy settings, HTML templates and the ServeHTTP entry point.",
+   "files": [
+    "gin.go",
+    "routergroup.go",
+    "tree.go",
+    "path.go"
+   ],
+   "keySnippet": {
+    "file": "gin.go",
+    "code": "func New(opts ...OptionFunc) *Engine {\n\tdebugPrintWARNINGNew()\n\tengine := &Engine{\n\t\tRouterGroup: RouterGroup{\n\t\t\tHandlers: nil,\n\t\t\tbasePath: \"/\",\n\t\t\troot:     true,\n\t\t},\n\t\tFuncMap:                template.FuncMap{},\n\t\tRedirectTrailingSlash:  true,\n\t\tRedirectFixedPath:      false,\n\t\tHandleMethodNotAllowed: false,\n\t\tForwardedByClientIP:    true,\n\t\tRemoteIPHeaders:        []string{\"X-Forwarded-For\", \"X-Real-IP\"},\n\t\tTrustedPlatform:        defaultPlatform,",
+    "language": "go"
+   }
+  },
+  {
+   "id": "context",
+   "label": "Request Context",
+   "layer": "logic",
+   "summary": "The pooled *gin.Context passed to every handler: params, query and form access, binding helpers, ClientIP, rendering shortcuts and the handler chain (Next/Abort).",
+   "files": [
+    "context.go",
+    "response_writer.go",
+    "errors.go",
+    "utils.go"
+   ],
+   "keySnippet": null
+  },
+  {
+   "id": "middleware",
+   "label": "Built-in Middleware",
+   "layer": "logic",
+   "summary": "Logger, Recovery and BasicAuth handlers. BasicAuth compares credentials in constant time.",
+   "files": [
+    "logger.go",
+    "recovery.go",
+    "auth.go"
+   ],
+   "keySnippet": {
+    "file": "auth.go",
+    "code": "func (a authPairs) searchCredential(authValue string) (string, bool) {\n\tif authValue == \"\" {\n\t\treturn \"\", false\n\t}\n\tfor _, pair := range a {\n\t\tif subtle.ConstantTimeCompare(bytesconv.StringToBytes(pair.value), bytesconv.StringToBytes(authValue)) == 1 {\n\t\t\treturn pair.user, true\n\t\t}\n\t}\n\treturn \"\", false\n}\n",
+    "language": "go"
+   }
+  },
+  {
+   "id": "binding",
+   "label": "Binding & Validation",
+   "layer": "logic",
+   "summary": "Decodes request bodies and params into structs (JSON, XML, form, YAML, TOML, BSON...) and validates them with go-playground/validator tags.",
+   "files": [
+    "binding"
+   ],
+   "keySnippet": {
+    "file": "binding/json.go",
+    "code": "func decodeJSON(r io.Reader, obj any) error {\n\tdecoder := json.API.NewDecoder(r)\n\tif EnableDecoderUseNumber {\n\t\tdecoder.UseNumber()\n\t}\n\tif EnableDecoderDisallowUnknownFields {\n\t\tdecoder.DisallowUnknownFields()\n\t}\n\tif err := decoder.Decode(obj); err != nil {\n\t\treturn err\n\t}\n\treturn validate(obj)\n}",
+    "language": "go"
+   }
+  },
+  {
+   "id": "render",
+   "label": "Renderers",
+   "layer": "frontend",
+   "summary": "Writers for JSON variants (secure, JSONP, ASCII, pure), HTML templates, XML, YAML, data and redirects.",
+   "files": [
+    "render"
+   ],
+   "keySnippet": {
+    "file": "render/json.go",
+    "code": "func WriteJSON(w http.ResponseWriter, obj any) error {\n\twriteContentType(w, jsonContentType)\n\tjsonBytes, err := json.API.Marshal(obj)\n\tif err != nil {\n\t\treturn err\n\t}\n\t_, err = w.Write(jsonBytes)\n\treturn err\n}\n\n// Render (IndentedJSON) marshals the given interface object and writes it with custom ContentType.",
+    "language": "go"
+   }
+  },
+  {
+   "id": "codec",
+   "label": "JSON Codec Switch",
+   "layer": "config",
+   "summary": "One JSON API with build-tag implementations: encoding/json, go-json, jsoniter or sonic.",
+   "files": [
+    "codec",
+    "internal"
+   ],
+   "keySnippet": {
+    "file": "codec/json/api.go",
+    "code": "var API Core\n\n// Core the api for json codec.\ntype Core interface {\n\tMarshal(v any) ([]byte, error)\n\tUnmarshal(data []byte, v any) error\n\tMarshalIndent(v any, prefix, indent string) ([]byte, error)\n\tNewEncoder(writer io.Writer) Encoder\n\tNewDecoder(reader io.Reader) Decoder\n}\n",
+    "language": "go"
+   }
+  },
+  {
+   "id": "gins",
+   "label": "ginS Singleton",
+   "layer": "api",
+   "summary": "A package-level default engine so small apps can call ginS.GET without creating an Engine.",
+   "files": [
+    "ginS"
+   ],
+   "keySnippet": {
+    "file": "ginS/gins.go",
+    "code": "func GET(relativePath string, handlers ...gin.HandlerFunc) gin.IRoutes {\n\treturn engine().GET(relativePath, handlers...)\n}\n\n// QUERY is a shortcut for router.Handle(\"QUERY\", path, handle)",
+    "language": "go"
+   }
+  },
+  {
+   "id": "build",
+   "label": "Module & Docs",
+   "layer": "config",
+   "summary": "go.mod dependencies, README, docs, benchmarks and the Makefile.",
+   "files": [
+    "go.mod",
+    "README.md",
+    "docs",
+    "Makefile",
+    "BENCHMARKS.md",
+    "doc.go"
+   ],
+   "keySnippet": {
+    "file": "go.mod",
+    "code": "module github.com/gin-gonic/gin\n\ngo 1.26.0\n\nrequire (\n\tgithub.com/bytedance/sonic v1.15.0\n\tgithub.com/gin-contrib/sse v1.1.0\n\tgithub.com/go-playground/validator/v10 v10.30.3\n\tgithub.com/goccy/go-json v0.10.6",
+    "language": "go"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "engine->context",
+   "source": "engine",
+   "target": "context",
+   "label": "pools & dispatches",
+   "animated": true
+  },
+  {
+   "id": "context->binding",
+   "source": "context",
+   "target": "binding",
+   "label": "ShouldBind*",
+   "animated": false
+  },
+  {
+   "id": "context->render",
+   "source": "context",
+   "target": "render",
+   "label": "c.JSON / c.HTML",
+   "animated": false
+  },
+  {
+   "id": "binding->codec",
+   "source": "binding",
+   "target": "codec",
+   "label": "json.API",
+   "animated": false
+  },
+  {
+   "id": "render->codec",
+   "source": "render",
+   "target": "codec",
+   "label": "json.API",
+   "animated": false
+  },
+  {
+   "id": "middleware->context",
+   "source": "middleware",
+   "target": "context",
+   "label": "HandlerFunc",
+   "animated": false
+  },
+  {
+   "id": "gins->engine",
+   "source": "gins",
+   "target": "engine",
+   "label": "default engine",
+   "animated": false
+  }
+ ],
+ "bugs": [
+  {
+   "id": "trust-all-proxies",
+   "nodeId": "engine",
+   "severity": "medium",
+   "title": "ClientIP trusts forwarded headers from anyone by default",
+   "file": "gin.go",
+   "lineHint": "239-240",
+   "description": "New() enables ForwardedByClientIP with X-Forwarded-For and X-Real-IP, and trusts every proxy (0.0.0.0/0 and ::/0). Without a SetTrustedProxies call, any client can set X-Forwarded-For and c.ClientIP() returns that value, which defeats IP-based rate limiting, allow-lists and audit logs. Gin prints a warning in debug mode, but release builds stay open.",
+   "suggestedFix": "Call engine.SetTrustedProxies with your real proxy ranges (or nil when there is no proxy); a safer default would trust no proxies."
+  }
+ ],
+ "walkthrough": [
+  {
+   "step": 1,
+   "nodeId": "build",
+   "title": "Read the quick start",
+   "explanation": "The README shows gin.Default(), a route, c.JSON and r.Run(): the whole request path in a few lines.",
+   "whatToReadFirst": "README.md"
+  },
+  {
+   "step": 2,
+   "nodeId": "engine",
+   "title": "See what New() configures",
+   "explanation": "Defaults for redirects, trusted proxies, multipart memory and template delimiters; Default() adds Logger and Recovery.",
+   "whatToReadFirst": "gin.go#New"
+  },
+  {
+   "step": 3,
+   "nodeId": "engine",
+   "title": "Follow ServeHTTP",
+   "explanation": "A pooled Context is reset for each request, then handleHTTPRequest walks the method's radix tree (tree.go) and runs the handler chain.",
+   "whatToReadFirst": "gin.go#ServeHTTP"
+  },
+  {
+   "step": 4,
+   "nodeId": "binding",
+   "title": "Bind a request body",
+   "explanation": "ShouldBindJSON picks the JSON binding, decodes with the configured codec and runs validator tags.",
+   "whatToReadFirst": "binding/json.go#decodeJSON"
+  },
+  {
+   "step": 5,
+   "nodeId": "render",
+   "title": "Write a response",
+   "explanation": "c.JSON delegates to render.JSON, which sets the content type and encodes with the codec layer.",
+   "whatToReadFirst": "render/json.go#WriteJSON"
+  },
+  {
+   "step": 6,
+   "nodeId": "engine",
+   "title": "First contribution: safer proxy defaults",
+   "explanation": "Document or change the trust-all default for proxies, with a test showing ClientIP ignores X-Forwarded-For from untrusted peers.",
+   "whatToReadFirst": "gin.go (trustedProxies)"
+  }
+ ]
+}

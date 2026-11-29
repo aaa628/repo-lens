@@ -1,0 +1,274 @@
+{
+ "repoMeta": {
+  "owner": "labstack",
+  "name": "echo",
+  "description": "High performance, minimalist Go web framework",
+  "stars": 32828,
+  "primaryLanguage": "Go",
+  "techStack": [
+   "Go",
+   "net/http",
+   "radix tree router",
+   "crypto/subtle",
+   "httputil reverse proxy"
+  ],
+  "htmlUrl": "https://github.com/labstack/echo",
+  "defaultBranch": "master"
+ },
+ "summary": "Echo is a minimalist, high-performance Go web framework. An Echo instance owns a radix-tree router, middleware chains, binders, renderers and an IP extractor; each request gets a pooled Context, the router finds the handler, and middleware wraps it. A large middleware package covers CORS, CSRF, reverse proxying, secure headers, trailing slashes and more, and server.go handles starting HTTP/TLS servers with graceful shutdown.",
+ "nodes": [
+  {
+   "id": "echo-core",
+   "label": "Echo Instance & Context",
+   "layer": "api",
+   "summary": "The Echo type, groups and the pooled Context: request/response access, binding, rendering, error handling and ServeHTTP.",
+   "files": [
+    "echo.go",
+    "group.go",
+    "context.go",
+    "context_generic.go",
+    "response.go",
+    "httperror.go",
+    "rfc9457.go",
+    "vhost.go"
+   ],
+   "fileCount": 8
+  },
+  {
+   "id": "router",
+   "label": "Router",
+   "layer": "logic",
+   "summary": "DefaultRouter: a radix tree per method with static, param and any nodes, route registration via Add and lookup via Route; plus a concurrent variant.",
+   "files": [
+    "router.go",
+    "router_concurrent.go",
+    "route.go",
+    "route_path.go"
+   ],
+   "fileCount": 4,
+   "keySnippet": {
+    "file": "router.go",
+    "code": "func (r *DefaultRouter) Add(route Route) (RouteInfo, error) {\n\tallowOverwritingRoute := r.allowOverwritingRoute || route.allowOverwrite\n\n\tif route.Handler == nil {\n\t\tswitch route.Method {\n\t\tcase RouteNotFound:\n\t\t\troute.Handler = r.notFoundHandler\n\t\tcase http.MethodOptions:\n\t\t\troute.Handler = r.optionsMethodHandler\n\t\tdefault:\n\t\t\treturn RouteInfo{}, newAddRouteError(route, errors.New(\"adding route without handler function\"))\n\t\t}\n\t}\n\n\tmethod := route.Method",
+    "language": "go",
+    "startLine": 510
+   }
+  },
+  {
+   "id": "binding",
+   "label": "Binding & JSON",
+   "layer": "logic",
+   "summary": "Binds path, query, header and body values into structs, with typed generic helpers and a pluggable JSON serializer.",
+   "files": [
+    "bind.go",
+    "binder.go",
+    "binder_generic.go",
+    "json.go",
+    "renderer.go"
+   ],
+   "fileCount": 5
+  },
+  {
+   "id": "ip",
+   "label": "Client IP Extraction",
+   "layer": "logic",
+   "summary": "IP extractors: direct remote address, X-Real-IP and X-Forwarded-For with trust options, and a legacy (spoofable) extractor kept for v4 compatibility.",
+   "files": [
+    "ip.go",
+    "scheme.go"
+   ],
+   "fileCount": 2,
+   "keySnippet": {
+    "file": "ip.go",
+    "code": "func ExtractIPDirect() IPExtractor {\n\treturn extractIP\n}\n\nfunc extractIP(req *http.Request) string {\n\thost, _, err := net.SplitHostPort(req.RemoteAddr)\n\tif err != nil {\n\t\thost = req.RemoteAddr\n\t}\n\thost = stripIPv6Zone(host)\n\tif err != nil && net.ParseIP(host) == nil {\n\t\treturn \"\"\n\t}",
+    "language": "go",
+    "startLine": 207
+   }
+  },
+  {
+   "id": "server",
+   "label": "Server Startup",
+   "layer": "data",
+   "summary": "StartConfig starts HTTP or TLS servers on an address, handles listener setup and graceful shutdown through a context.",
+   "files": [
+    "server.go"
+   ],
+   "fileCount": 1,
+   "keySnippet": {
+    "file": "server.go",
+    "code": "func (sc StartConfig) Start(ctx stdContext.Context, h http.Handler) error {\n\treturn sc.start(ctx, h)\n}\n\n// StartTLS starts given Handler with HTTPS server.\n// If `certFile` or `keyFile` is `string` the values are treated as file paths.\n// If `certFile` or `keyFile` is `[]byte` the values are treated as the certificate or key as-is.\nfunc (sc StartConfig) StartTLS(ctx stdContext.Context, h http.Handler, certFile, keyFile any) error {\n\tcertFs := sc.CertFilesystem\n\tif certFs == nil {\n\t\tcertFs = os.DirFS(\".\")\n\t}",
+    "language": "go",
+    "startLine": 64
+   }
+  },
+  {
+   "id": "middleware",
+   "label": "Middleware Suite",
+   "layer": "logic",
+   "summary": "CORS, CSRF (token and Sec-Fetch-Site), reverse proxy with load balancing, secure headers, slash handling and shared helpers.",
+   "files": [
+    "middleware"
+   ],
+   "fileCount": 64,
+   "keySnippet": {
+    "file": "middleware/cors.go",
+    "code": "\tallowOriginFunc := config.UnsafeAllowOriginFunc\n\tif config.UnsafeAllowOriginFunc == nil {\n\t\tif len(config.AllowOrigins) == 0 {\n\t\t\treturn nil, errors.New(\"at least one AllowOrigins is required or UnsafeAllowOriginFunc must be provided\")\n\t\t}\n\t\tallowOriginFunc = config.defaultAllowOriginFunc\n\t\tfor _, origin := range config.AllowOrigins {\n\t\t\tif origin == \"*\" {\n\t\t\t\tif config.AllowCredentials {\n\t\t\t\t\treturn nil, fmt.Errorf(\"* as allowed origin and AllowCredentials=true is insecure and not allowed. Use custom UnsafeAllowOriginFunc\")\n\t\t\t\t}\n\t\t\t\tallowOriginFunc = config.starAllowOriginFunc",
+    "language": "go",
+    "startLine": 171
+   }
+  },
+  {
+   "id": "echotest",
+   "label": "Test Helpers",
+   "layer": "config",
+   "summary": "echotest builds contexts and readers for testing handlers without a server.",
+   "files": [
+    "echotest",
+    "_fixture"
+   ],
+   "fileCount": 22
+  },
+  {
+   "id": "build-docs",
+   "label": "Module & Docs",
+   "layer": "config",
+   "summary": "go.mod and the README with the quick-start example.",
+   "files": [
+    "go.mod",
+    "README.md"
+   ],
+   "fileCount": 2
+  }
+ ],
+ "edges": [
+  {
+   "id": "e-echo-core-router",
+   "source": "echo-core",
+   "target": "router",
+   "label": "routes requests",
+   "animated": false,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-echo-core-binding",
+   "source": "echo-core",
+   "target": "binding",
+   "label": "c.Bind",
+   "animated": false,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-echo-core-ip",
+   "source": "echo-core",
+   "target": "ip",
+   "label": "c.RealIP()",
+   "animated": false,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-server-echo-core",
+   "source": "server",
+   "target": "echo-core",
+   "label": "http.Handler",
+   "animated": true,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-middleware-echo-core",
+   "source": "middleware",
+   "target": "echo-core",
+   "label": "MiddlewareFunc",
+   "animated": false,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-echotest-echo-core",
+   "source": "echotest",
+   "target": "echo-core",
+   "label": "builds contexts",
+   "animated": false,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-middleware-ip",
+   "source": "middleware",
+   "target": "ip",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 5
+  },
+  {
+   "id": "e-echotest-ip",
+   "source": "echotest",
+   "target": "ip",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  }
+ ],
+ "bugs": [],
+ "walkthrough": [
+  {
+   "step": 1,
+   "nodeId": "build-docs",
+   "title": "Read the quick start",
+   "explanation": "echo.New(), e.GET with a handler returning c.String, middleware via e.Use, then e.Start.",
+   "whatToReadFirst": "README.md"
+  },
+  {
+   "step": 2,
+   "nodeId": "echo-core",
+   "title": "See the Echo instance",
+   "explanation": "echo.go defines what an instance owns (router, binder, renderer, IP extractor) and its ServeHTTP.",
+   "whatToReadFirst": "echo.go"
+  },
+  {
+   "step": 3,
+   "nodeId": "router",
+   "title": "Follow route matching",
+   "explanation": "Add inserts a route into the method's tree; Route walks static, param and any nodes to find the handler.",
+   "whatToReadFirst": "router.go#Add"
+  },
+  {
+   "step": 4,
+   "nodeId": "middleware",
+   "title": "Read one middleware end to end",
+   "explanation": "CORS shows the pattern: a config struct, validation in ToMiddleware, then a handler wrapper.",
+   "whatToReadFirst": "middleware/cors.go"
+  },
+  {
+   "step": 5,
+   "nodeId": "ip",
+   "title": "Understand client IPs behind proxies",
+   "explanation": "The ip.go comment explains when each extractor is safe; the legacy one trusts headers as-is.",
+   "whatToReadFirst": "ip.go"
+  },
+  {
+   "step": 6,
+   "nodeId": "echotest",
+   "title": "First contribution: add a handler test",
+   "explanation": "echotest makes it easy to cover a middleware edge case without starting a server.",
+   "whatToReadFirst": "echotest/context.go"
+  }
+ ],
+ "stats": {
+  "totalFiles": 165,
+  "analyzedFiles": 16,
+  "analyzedBytes": 120631,
+  "importEdges": 6,
+  "groundedEdges": 2
+ },
+ "generatedBy": {
+  "provider": "anthropic",
+  "model": "Claude",
+  "analyzedAt": "2026-11-29T15:31:44.553Z",
+  "note": "Done by Claude (an AI by Anthropic): Claude wrote this analysis from the files RepoLens selected, then RepoLens's pipeline checked every path, import link and line number against the real repo."
+ }
+}

@@ -1,0 +1,249 @@
+{
+ "repoMeta": {
+  "owner": "sinatra",
+  "name": "sinatra",
+  "description": "Classy web-development dressed in a DSL (official / canonical repo)",
+  "stars": 12452,
+  "primaryLanguage": "Ruby",
+  "techStack": [
+   "Ruby",
+   "Rack",
+   "Mustermann",
+   "Tilt",
+   "rack-protection",
+   "Minitest",
+   "RuboCop"
+  ],
+  "htmlUrl": "https://github.com/sinatra/sinatra",
+  "defaultBranch": "main"
+ },
+ "summary": "Sinatra is a Ruby DSL for web applications on Rack. Sinatra::Base holds routes, filters, settings, helpers and templates; a request is wrapped in Sinatra's Request, matched against routes by verb and pattern, and the block's return value becomes the response. Sinatra::Application adds the top-level `get '/' do` DSL. The repo also ships rack-protection (security middleware enabled by default) and sinatra-contrib (common extensions).",
+ "nodes": [
+  {
+   "id": "base",
+   "label": "Sinatra::Base",
+   "layer": "api",
+   "summary": "The core class: Request/Response wrappers, helpers (redirect, body, send_file, caching), route registration and dispatch, filters, error handling and settings.",
+   "files": [
+    "lib/sinatra/base.rb",
+    "lib/sinatra/version.rb"
+   ],
+   "fileCount": 2,
+   "keySnippet": {
+    "file": "lib/sinatra/base.rb",
+    "code": "  class Request < Rack::Request\n    HEADER_PARAM = /\\s*[\\w.]+=(?:[\\w.]+|\"(?:[^\"\\\\]|\\\\.)*\")?\\s*/.freeze\n    HEADER_VALUE_WITH_PARAMS = %r{(?:(?:\\w+|\\*)/(?:\\w+(?:\\.|-|\\+)?|\\*)*)\\s*(?:;#{HEADER_PARAM})*}.freeze\n\n    # Returns an array of acceptable media types for the response\n    def accept\n      @env['sinatra.accept'] ||= if @env.include?('HTTP_ACCEPT') && (@env['HTTP_ACCEPT'].to_s != '')\n                                   @env['HTTP_ACCEPT']\n                                     .to_s\n                                     .scan(HEADER_VALUE_WITH_PARAMS)\n                                     .map! { |e| AcceptEntry.new(e) }\n                                     .sort\n                                 else\n                                   [AcceptEntry.new('*/*')]\n                                 end",
+    "language": "ruby",
+    "startLine": 30
+   }
+  },
+  {
+   "id": "classic",
+   "label": "Classic App & DSL",
+   "layer": "api",
+   "summary": "require 'sinatra' sets up Sinatra::Application, infers app_file, parses command-line options and delegates top-level get/post to it.",
+   "files": [
+    "lib/sinatra.rb",
+    "lib/sinatra/main.rb"
+   ],
+   "fileCount": 2,
+   "keySnippet": {
+    "file": "lib/sinatra/main.rb",
+    "code": "  class Application < Base\n    # we assume that the first file that requires 'sinatra' is the\n    # app_file. all other path related options are calculated based\n    # on this path by default.\n    set :app_file, caller_files.first || $0\n\n    set :run, proc { File.expand_path($0) == File.expand_path(app_file) }\n\n    if run? && ARGV.any?\n      error = PARAMS_CONFIG.delete(:optparse_error)\n      raise error if error\n\n      PARAMS_CONFIG.each { |k, v| set k, v }\n    end\n  end",
+    "language": "ruby",
+    "startLine": 30
+   }
+  },
+  {
+   "id": "support",
+   "label": "Hash & Exceptions",
+   "layer": "logic",
+   "summary": "IndifferentHash for params (string or symbol keys), the development exception page and a logger middleware.",
+   "files": [
+    "lib/sinatra/indifferent_hash.rb",
+    "lib/sinatra/show_exceptions.rb",
+    "lib/sinatra/middleware"
+   ],
+   "fileCount": 3
+  },
+  {
+   "id": "protection",
+   "label": "rack-protection",
+   "layer": "logic",
+   "summary": "Security middleware stack: CSRF tokens, JSON CSRF, origin checks, IP spoofing, frame options, path traversal and more, enabled by Sinatra by default.",
+   "files": [
+    "rack-protection"
+   ],
+   "fileCount": 51,
+   "keySnippet": {
+    "file": "rack-protection/lib/rack/protection/http_origin.rb",
+    "code": "      def base_url(env)\n        request = Rack::Request.new(env)\n        port = \":#{request.port}\" unless request.port == DEFAULT_PORTS[request.scheme]\n        \"#{request.scheme}://#{request.host}#{port}\"\n      end\n\n      def accepts?(env)\n        return true if safe? env\n        return true unless (origin = env['HTTP_ORIGIN'])\n        return true if base_url(env) == origin\n        return true if options[:allow_if]&.call(env)\n\n        permitted_origins = options[:permitted_origins]\n        Array(permitted_origins).include? origin\n      end",
+    "language": "ruby",
+    "startLine": 46
+   }
+  },
+  {
+   "id": "contrib",
+   "label": "sinatra-contrib",
+   "layer": "logic",
+   "summary": "Optional extensions: json helper, cookies, capture, webdav verbs, a test runner and more, loaded through Sinatra::Contrib.",
+   "files": [
+    "sinatra-contrib"
+   ],
+   "fileCount": 116,
+   "keySnippet": {
+    "file": "sinatra-contrib/lib/sinatra/json.rb",
+    "code": "    def json(object, options = {})\n      content_type resolve_content_type(options)\n      resolve_encoder_action object, resolve_encoder(options)\n    end\n\n    private\n\n    def resolve_content_type(options = {})\n      options[:content_type] || settings.json_content_type\n    end",
+    "language": "ruby",
+    "startLine": 97
+   }
+  },
+  {
+   "id": "docs",
+   "label": "README & Docs",
+   "layer": "config",
+   "summary": "The long README is the main documentation: routes, conditions, templates, filters, settings and deployment.",
+   "files": [
+    "README.md",
+    "AUTHORS.md",
+    "RELEASING.md"
+   ],
+   "fileCount": 3
+  },
+  {
+   "id": "build",
+   "label": "Gems & Tooling",
+   "layer": "config",
+   "summary": "Gemfiles for the three gems, gemspecs, RuboCop config and Rakefile.",
+   "files": [
+    "Gemfile",
+    "sinatra-contrib/Gemfile",
+    "rack-protection/Gemfile",
+    ".rubocop.yml"
+   ],
+   "fileCount": 4
+  }
+ ],
+ "edges": [
+  {
+   "id": "e-classic-base",
+   "source": "classic",
+   "target": "base",
+   "label": "Application < Base",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-base-support",
+   "source": "base",
+   "target": "support",
+   "label": "params, errors",
+   "animated": false,
+   "grounded": true,
+   "importCount": 3
+  },
+  {
+   "id": "e-base-protection",
+   "source": "base",
+   "target": "protection",
+   "label": "use Rack::Protection",
+   "animated": true,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-contrib-base",
+   "source": "contrib",
+   "target": "base",
+   "label": "register extensions",
+   "animated": false,
+   "grounded": true,
+   "importCount": 5
+  },
+  {
+   "id": "e-contrib-protection",
+   "source": "contrib",
+   "target": "protection",
+   "label": "shares Rack stack",
+   "animated": true,
+   "grounded": false,
+   "importCount": 0
+  }
+ ],
+ "bugs": [
+  {
+   "id": "origin-doc-mismatch",
+   "nodeId": "protection",
+   "severity": "low",
+   "title": "HttpOrigin allows requests with no Origin header, but its docs say it denies them",
+   "file": "rack-protection/lib/rack/protection/http_origin.rb",
+   "lineHint": "54",
+   "description": "The class comment says that when there is no Origin header the request is denied, but accepts? returns true as soon as HTTP_ORIGIN is missing. A cross-site form POST from an old browser, or any non-browser client, skips the origin check entirely. Users reading the docs may think they're covered.",
+   "suggestedFix": "Fix the comment to say missing Origin headers are allowed (and rely on AuthenticityToken for forms), or add an option to deny them.",
+   "line": 54,
+   "verified": true,
+   "context": {
+    "startLine": 51,
+    "code": "\n      def accepts?(env)\n        return true if safe? env\n        return true unless (origin = env['HTTP_ORIGIN'])\n        return true if base_url(env) == origin\n        return true if options[:allow_if]&.call(env)\n\n        permitted_origins = options[:permitted_origins]\n        Array(permitted_origins).include? origin",
+    "language": "ruby"
+   }
+  }
+ ],
+ "walkthrough": [
+  {
+   "step": 1,
+   "nodeId": "docs",
+   "title": "Read the README's first sections",
+   "explanation": "Routes, params and return values: a block's return value is the response body. Most of the API is visible there.",
+   "whatToReadFirst": "README.md"
+  },
+  {
+   "step": 2,
+   "nodeId": "classic",
+   "title": "See how a one-file app boots",
+   "explanation": "require 'sinatra' loads main.rb, which sets app_file from the caller and runs the server when the file is executed directly.",
+   "whatToReadFirst": "lib/sinatra/main.rb"
+  },
+  {
+   "step": 3,
+   "nodeId": "base",
+   "title": "Read the Request and helpers",
+   "explanation": "Request adds accept/preferred_type; Helpers adds redirect, body, status and caching helpers used inside routes.",
+   "whatToReadFirst": "lib/sinatra/base.rb (class Request, module Helpers)"
+  },
+  {
+   "step": 4,
+   "nodeId": "base",
+   "title": "Follow dispatch",
+   "explanation": "call! builds request and response, then dispatch! runs filters and route! tries routes in order until one doesn't pass.",
+   "whatToReadFirst": "lib/sinatra/base.rb#dispatch!"
+  },
+  {
+   "step": 5,
+   "nodeId": "protection",
+   "title": "See what is protected by default",
+   "explanation": "rack-protection's middlewares each check one attack; Sinatra enables a set of them for every app.",
+   "whatToReadFirst": "rack-protection/lib/rack/protection.rb"
+  },
+  {
+   "step": 6,
+   "nodeId": "protection",
+   "title": "First contribution: fix the HttpOrigin docs",
+   "explanation": "Align the comment with the code (or add a deny-missing-origin option) and add a spec for requests without an Origin header.",
+   "whatToReadFirst": "rack-protection/lib/rack/protection/http_origin.rb"
+  }
+ ],
+ "stats": {
+  "totalFiles": 292,
+  "analyzedFiles": 28,
+  "analyzedBytes": 118585,
+  "importEdges": 11,
+  "groundedEdges": 3
+ },
+ "generatedBy": {
+  "provider": "anthropic",
+  "model": "Claude",
+  "analyzedAt": "2026-11-29T15:31:46.893Z",
+  "note": "Done by Claude (an AI by Anthropic): Claude wrote this analysis from the files RepoLens selected, then RepoLens's pipeline checked every path, import link and line number against the real repo."
+ }
+}

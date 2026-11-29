@@ -1,0 +1,291 @@
+{
+ "summary": "Axios is a promise-based HTTP client for the browser and Node.js. A default instance is built from an Axios object whose request() merges config, runs request interceptors, dispatches through the first available adapter (XMLHttpRequest, Node http or fetch) and runs response interceptors. Defaults handle JSON transforms, XSRF headers and status validation; platform modules swap browser and Node classes.",
+ "techStack": [
+  "JavaScript (ESM)",
+  "Node.js http/https",
+  "XMLHttpRequest",
+  "fetch",
+  "follow-redirects",
+  "proxy-from-env",
+  "Rollup",
+  "Vitest"
+ ],
+ "nodes": [
+  {
+   "id": "entry",
+   "label": "Entry & Instances",
+   "layer": "api",
+   "summary": "Builds the default axios instance and the create() factory: a bound Axios.prototype.request with the instance's methods and defaults copied on.",
+   "files": [
+    "lib/axios.js",
+    "index.js"
+   ],
+   "keySnippet": {
+    "file": "lib/axios.js",
+    "code": "function createInstance(defaultConfig) {\n  const context = new Axios(defaultConfig);\n  const instance = bind(Axios.prototype.request, context);\n\n  // Copy axios.prototype to instance\n  utils.extend(instance, Axios.prototype, context, { allOwnKeys: true });\n\n  // Copy context to instance\n  utils.extend(instance, context, null, { allOwnKeys: true });\n\n  // Factory for creating new instances\n  instance.create = function create(instanceConfig) {\n    return createInstance(mergeConfig(defaultConfig, instanceConfig));\n  };",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "core",
+   "label": "Axios Core",
+   "layer": "logic",
+   "summary": "Axios.request(): merges config, resolves allowAbsoluteUrls and headers, builds the interceptor chain and calls dispatchRequest. Also settle(), buildFullPath and error types.",
+   "files": [
+    "lib/core"
+   ],
+   "keySnippet": {
+    "file": "lib/core/Axios.js",
+    "code": "    const requestInterceptorChain = [];\n    let synchronousRequestInterceptors = true;\n    this.interceptors.request.forEach(function unshiftRequestInterceptors(interceptor) {\n      if (typeof interceptor.runWhen === 'function' && interceptor.runWhen(config) === false) {\n        return;\n      }\n\n      synchronousRequestInterceptors = synchronousRequestInterceptors && interceptor.synchronous;\n\n      const transitional = config.transitional || transitionalDefaults;\n      const legacyInterceptorReqResOrdering =\n        transitional && transitional.legacyInterceptorReqResOrdering;\n\n      if (legacyInterceptorReqResOrdering) {\n        requestInterceptorChain.unshift(interceptor.fulfilled, interceptor.rejected);",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "adapters",
+   "label": "Transport Adapters",
+   "layer": "data",
+   "summary": "How requests actually leave the process: XMLHttpRequest in browsers, Node's http/https with redirects, proxies and decompression, or fetch.",
+   "files": [
+    "lib/adapters"
+   ],
+   "keySnippet": {
+    "file": "lib/adapters/xhr.js",
+    "code": "const isXHRAdapterSupported = typeof XMLHttpRequest !== 'undefined';\n\nexport default isXHRAdapterSupported &&\n  function (config) {\n    return new Promise(function dispatchXhrRequest(resolve, reject) {\n      let useAsyncXsrf;\n      try {",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "defaults",
+   "label": "Defaults",
+   "layer": "config",
+   "summary": "Default adapter order, JSON request/response transforms, XSRF cookie names, size limits, timeout and the 2xx validateStatus rule.",
+   "files": [
+    "lib/defaults"
+   ],
+   "keySnippet": {
+    "file": "lib/defaults/index.js",
+    "code": "  /**\n   * A timeout in milliseconds to abort a request. If set to 0 (default) a\n   * timeout is not created.\n   */\n  timeout: 0,\n\n  xsrfCookieName: 'XSRF-TOKEN',\n  xsrfHeaderName: 'X-XSRF-TOKEN',\n\n  maxContentLength: -1,\n  maxBodyLength: -1,\n\n  env: {\n    FormData: platform.classes.FormData,",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "cancel",
+   "label": "Cancellation",
+   "layer": "logic",
+   "summary": "The legacy CancelToken API and CanceledError; AbortController signals are the modern path.",
+   "files": [
+    "lib/cancel"
+   ],
+   "keySnippet": {
+    "file": "lib/cancel/CancelToken.js",
+    "code": "class CancelToken {\n  constructor(executor) {\n    if (typeof executor !== 'function') {\n      throw new TypeError('executor must be a function.');\n    }",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "helpers",
+   "label": "Helpers & Utils",
+   "layer": "logic",
+   "summary": "Shared utilities (type checks, merge, forEach) and helpers for URLs, headers, form data, progress events and spread/bind.",
+   "files": [
+    "lib/helpers",
+    "lib/utils.js"
+   ],
+   "keySnippet": null
+  },
+  {
+   "id": "platform",
+   "label": "Platform Layer",
+   "layer": "config",
+   "summary": "Picks browser or Node implementations of URLSearchParams, FormData and Blob, plus environment flags.",
+   "files": [
+    "lib/platform"
+   ],
+   "keySnippet": {
+    "file": "lib/platform/index.js",
+    "code": "import platform from './node/index.js';\nimport * as utils from './common/utils.js';\n\nexport default {\n  ...utils,\n  ...platform,\n};",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "examples",
+   "label": "Examples & Sandbox",
+   "layer": "frontend",
+   "summary": "Small servers and pages that exercise axios by hand: per-feature examples and an interactive sandbox.",
+   "files": [
+    "examples",
+    "sandbox"
+   ],
+   "keySnippet": null
+  },
+  {
+   "id": "build",
+   "label": "Build & Tooling",
+   "layer": "config",
+   "summary": "npm scripts, Rollup bundles for every module format, the legacy webpack config and gulp tasks.",
+   "files": [
+    "package.json",
+    "rollup.config.js",
+    "webpack.config.js",
+    "gulpfile.js"
+   ],
+   "keySnippet": {
+    "file": "package.json",
+    "code": "  \"scripts\": {\n    \"build\": \"gulp clear && cross-env NODE_ENV=production rollup -c\",\n    \"version\": \"npm run build && git add package.json\",\n    \"preversion\": \"gulp version\",\n    \"test\": \"npm run test:vitest\",",
+    "language": "json"
+   }
+  },
+  {
+   "id": "docs",
+   "label": "Docs",
+   "layer": "config",
+   "summary": "Readme and the translated docs site pages.",
+   "files": [
+    "README.md",
+    "docs"
+   ],
+   "keySnippet": null
+  }
+ ],
+ "edges": [
+  {
+   "id": "entry->core",
+   "source": "entry",
+   "target": "core",
+   "label": "new Axios(defaults)",
+   "animated": false
+  },
+  {
+   "id": "entry->defaults",
+   "source": "entry",
+   "target": "defaults",
+   "label": "default config",
+   "animated": false
+  },
+  {
+   "id": "core->adapters",
+   "source": "core",
+   "target": "adapters",
+   "label": "dispatchRequest",
+   "animated": true
+  },
+  {
+   "id": "core->helpers",
+   "source": "core",
+   "target": "helpers",
+   "label": "merge, headers",
+   "animated": false
+  },
+  {
+   "id": "adapters->core",
+   "source": "adapters",
+   "target": "core",
+   "label": "settle()",
+   "animated": false
+  },
+  {
+   "id": "adapters->platform",
+   "source": "adapters",
+   "target": "platform",
+   "label": "env classes",
+   "animated": false
+  },
+  {
+   "id": "defaults->platform",
+   "source": "defaults",
+   "target": "platform",
+   "label": "FormData, Blob",
+   "animated": false
+  },
+  {
+   "id": "entry->cancel",
+   "source": "entry",
+   "target": "cancel",
+   "label": "CancelToken export",
+   "animated": false
+  },
+  {
+   "id": "examples->entry",
+   "source": "examples",
+   "target": "entry",
+   "label": "uses axios",
+   "animated": true
+  }
+ ],
+ "bugs": [
+  {
+   "id": "absolute-url-bypass",
+   "nodeId": "core",
+   "severity": "medium",
+   "title": "baseURL can be bypassed by an absolute URL",
+   "file": "lib/core/Axios.js",
+   "lineHint": "176-184",
+   "description": "allowAbsoluteUrls defaults to true, so an instance created with baseURL 'https://api.internal' still sends `client.get(userInput)` to 'https://attacker.example' when userInput is absolute, along with any default auth headers set on that instance.",
+   "suggestedFix": "Set allowAbsoluteUrls: false on instances that take user-controlled paths, or validate that url is relative before calling; consider flipping the default in a major release."
+  },
+  {
+   "id": "no-default-timeout",
+   "nodeId": "defaults",
+   "severity": "low",
+   "title": "Requests never time out by default",
+   "file": "lib/defaults/index.js",
+   "lineHint": "149",
+   "description": "timeout is 0, which means no timer is created. A server that accepts the connection and never answers leaves the promise pending forever, and in Node the socket stays open.",
+   "suggestedFix": "Pass an explicit timeout (or an AbortSignal.timeout()) on every instance; a non-zero default would be a breaking change worth documenting."
+  },
+  {
+   "id": "unbounded-response-size",
+   "nodeId": "defaults",
+   "severity": "low",
+   "title": "Response size is unlimited in Node",
+   "file": "lib/defaults/index.js",
+   "lineHint": "154-155",
+   "description": "maxContentLength and maxBodyLength default to -1 (no limit). Fetching a URL that returns a multi-gigabyte body buffers all of it into memory before resolving.",
+   "suggestedFix": "Set maxContentLength on instances that fetch untrusted URLs, or stream with responseType: 'stream'."
+  }
+ ],
+ "walkthrough": [
+  {
+   "step": 1,
+   "nodeId": "docs",
+   "title": "Read the feature list",
+   "explanation": "The readme shows the public surface: request methods, instances, interceptors, cancellation and config defaults.",
+   "whatToReadFirst": "README.md"
+  },
+  {
+   "step": 2,
+   "nodeId": "entry",
+   "title": "See how axios and axios.create are built",
+   "explanation": "createInstance binds Axios.prototype.request to a context and copies methods and defaults onto it, so axios() and axios.get() share one implementation.",
+   "whatToReadFirst": "lib/axios.js#createInstance"
+  },
+  {
+   "step": 3,
+   "nodeId": "core",
+   "title": "Follow request()",
+   "explanation": "request() merges config, decides allowAbsoluteUrls, normalises headers, then builds the request interceptor chain (sync or async) around dispatchRequest.",
+   "whatToReadFirst": "lib/core/Axios.js#request"
+  },
+  {
+   "step": 4,
+   "nodeId": "adapters",
+   "title": "Pick an adapter",
+   "explanation": "The defaults list ['xhr', 'http', 'fetch']; the first one supported in the environment sends the request. http.js handles redirects, proxies and decompression in Node.",
+   "whatToReadFirst": "lib/adapters/http.js"
+  },
+  {
+   "step": 5,
+   "nodeId": "defaults",
+   "title": "Check what is on by default",
+   "explanation": "Transforms, XSRF handling and validateStatus live here, as do the unlimited timeout and size limits.",
+   "whatToReadFirst": "lib/defaults/index.js"
+  },
+  {
+   "step": 6,
+   "nodeId": "core",
+   "title": "First contribution: warn on absolute URLs",
+   "explanation": "A dev-mode warning when baseURL is set but an absolute url overrides it would make the allowAbsoluteUrls default safer without breaking anyone.",
+   "whatToReadFirst": "lib/core/Axios.js (allowAbsoluteUrls)"
+  }
+ ]
+}

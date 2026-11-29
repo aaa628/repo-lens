@@ -1,0 +1,317 @@
+{
+ "repoMeta": {
+  "owner": "psf",
+  "name": "requests",
+  "description": "A simple, yet elegant, HTTP library.",
+  "stars": 54745,
+  "primaryLanguage": "Python",
+  "techStack": [
+   "Python",
+   "urllib3",
+   "certifi",
+   "charset_normalizer",
+   "idna",
+   "pytest"
+  ],
+  "htmlUrl": "https://github.com/psf/requests",
+  "defaultBranch": "main"
+ },
+ "summary": "Requests is the de facto HTTP library for Python. The module-level functions (get, post, ...) open a temporary Session; a Session merges settings and cookies, prepares a Request into a PreparedRequest (URL, headers, body, auth) and sends it through an HTTPAdapter backed by urllib3. Responses decode content, follow redirects and expose JSON. Auth handlers add Basic, Proxy and Digest authentication.",
+ "nodes": [
+  {
+   "id": "api",
+   "label": "Public API",
+   "layer": "api",
+   "summary": "requests.get/post/... and the package root: each call opens a Session, sends one request and closes it. __init__ re-exports the public names and checks dependency versions.",
+   "files": [
+    "src/requests/api.py",
+    "src/requests/__init__.py",
+    "src/requests/__version__.py"
+   ],
+   "fileCount": 3,
+   "keySnippet": {
+    "file": "src/requests/api.py",
+    "code": "    # By using the 'with' statement we are sure the session is closed, thus we\n    # avoid leaving sockets open which can trigger a ResourceWarning in some\n    # cases, and look like a memory leak in others.\n    with sessions.Session() as session:\n        return session.request(method=method, url=url, **kwargs)",
+    "language": "python",
+    "startLine": 67
+   }
+  },
+  {
+   "id": "sessions",
+   "label": "Sessions & Adapters",
+   "layer": "logic",
+   "summary": "Session keeps cookies, headers and connection pools across requests and resolves redirects; HTTPAdapter turns a PreparedRequest into a urllib3 call.",
+   "files": [
+    "src/requests/sessions.py",
+    "src/requests/adapters.py"
+   ],
+   "fileCount": 2
+  },
+  {
+   "id": "models",
+   "label": "Request & Response Models",
+   "layer": "logic",
+   "summary": "Request, PreparedRequest (URL encoding, body and multipart encoding, auth hooks) and Response (content decoding, iter_content, json, raise_for_status).",
+   "files": [
+    "src/requests/models.py"
+   ],
+   "fileCount": 1,
+   "keySnippet": {
+    "file": "src/requests/models.py",
+    "code": "    def prepare_url(\n        self,\n        url: _t.UriType,\n        params: _t.ParamsType,\n    ) -> None:\n        \"\"\"Prepares the given HTTP URL.\"\"\"\n        #: Accept objects that have string representations.\n        #: We're unable to blindly call unicode/str functions\n        #: as this will include the bytestring indicator (b'')\n        #: on python 3.x.\n        #: https://github.com/psf/requests/pull/2238\n        if isinstance(url, bytes):\n            url = url.decode(\"utf8\")\n        else:\n            url = str(url)",
+    "language": "python",
+    "startLine": 483
+   }
+  },
+  {
+   "id": "auth",
+   "label": "Authentication",
+   "layer": "logic",
+   "summary": "HTTPBasicAuth, HTTPProxyAuth and HTTPDigestAuth, which answers a 401 challenge with a computed digest header per thread.",
+   "files": [
+    "src/requests/auth.py"
+   ],
+   "fileCount": 1,
+   "keySnippet": {
+    "file": "src/requests/auth.py",
+    "code": "    def build_digest_header(self, method: str, url: str) -> str | None:\n        \"\"\"\n        :rtype: str\n        \"\"\"\n\n        realm = self._thread_local.chal[\"realm\"]\n        nonce = self._thread_local.chal[\"nonce\"]\n        qop = self._thread_local.chal.get(\"qop\")\n        algorithm = self._thread_local.chal.get(\"algorithm\")\n        opaque = self._thread_local.chal.get(\"opaque\")\n        hash_utf8 = None\n\n        if algorithm is None:\n            _algorithm = \"MD5\"",
+    "language": "python",
+    "startLine": 157
+   }
+  },
+  {
+   "id": "support",
+   "label": "Cookies, Structures & Utils",
+   "layer": "logic",
+   "summary": "Cookie jar adapters, case-insensitive dicts, hooks, status codes, exceptions and helpers for proxies, encodings and URLs.",
+   "files": [
+    "src/requests/cookies.py",
+    "src/requests/structures.py",
+    "src/requests/utils.py",
+    "src/requests/hooks.py",
+    "src/requests/exceptions.py",
+    "src/requests/status_codes.py",
+    "src/requests/compat.py",
+    "src/requests/_internal_utils.py"
+   ],
+   "fileCount": 8
+  },
+  {
+   "id": "certs-help",
+   "label": "Certs & Debug Info",
+   "layer": "config",
+   "summary": "certs.where() points at certifi's CA bundle; help.py prints versions for bug reports.",
+   "files": [
+    "src/requests/certs.py",
+    "src/requests/help.py"
+   ],
+   "fileCount": 2
+  },
+  {
+   "id": "docs",
+   "label": "Docs",
+   "layer": "config",
+   "summary": "Sphinx docs and the readme.",
+   "files": [
+    "docs",
+    "README.md"
+   ],
+   "fileCount": 27
+  },
+  {
+   "id": "build",
+   "label": "Packaging & Tooling",
+   "layer": "config",
+   "summary": "pyproject with dependencies, legacy setup.py shim, Makefile and pre-commit.",
+   "files": [
+    "pyproject.toml",
+    "setup.py",
+    "Makefile",
+    ".pre-commit-config.yaml"
+   ],
+   "fileCount": 4,
+   "keySnippet": {
+    "file": "pyproject.toml",
+    "code": "dependencies = [\n    \"charset_normalizer>=2,<4\",\n    \"idna>=2.5,<4\",\n    \"urllib3>=1.26,<3\",\n    \"certifi>=2023.5.7\"\n]",
+    "language": "toml",
+    "startLine": 18
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "e-api-sessions",
+   "source": "api",
+   "target": "sessions",
+   "label": "Session().request()",
+   "animated": true,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-api-models",
+   "source": "api",
+   "target": "models",
+   "label": "Response type",
+   "animated": false,
+   "grounded": true,
+   "importCount": 2
+  },
+  {
+   "id": "e-sessions-models",
+   "source": "sessions",
+   "target": "models",
+   "label": "prepares requests",
+   "animated": false,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-sessions-auth",
+   "source": "sessions",
+   "target": "auth",
+   "label": "applies auth",
+   "animated": false,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-models-auth",
+   "source": "models",
+   "target": "auth",
+   "label": "prepare_auth",
+   "animated": false,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-models-support",
+   "source": "models",
+   "target": "support",
+   "label": "cookies, utils",
+   "animated": false,
+   "grounded": true,
+   "importCount": 6
+  },
+  {
+   "id": "e-certs-help-support",
+   "source": "certs-help",
+   "target": "support",
+   "label": "versions",
+   "animated": false,
+   "grounded": false,
+   "importCount": 0
+  },
+  {
+   "id": "e-api-support",
+   "source": "api",
+   "target": "support",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 1
+  },
+  {
+   "id": "e-auth-support",
+   "source": "auth",
+   "target": "support",
+   "label": "imports",
+   "animated": false,
+   "grounded": true,
+   "importCount": 2
+  }
+ ],
+ "bugs": [
+  {
+   "id": "digest-silent-none",
+   "nodeId": "auth",
+   "severity": "low",
+   "title": "Unsupported digest algorithms fail silently",
+   "file": "src/requests/auth.py",
+   "lineHint": "207-208",
+   "description": "build_digest_header returns None when the server's challenge names an algorithm it doesn't know. The retry then goes out without an Authorization header, so the caller just sees a second 401 with no hint that the algorithm was the problem.",
+   "suggestedFix": "Raise a clear error (or log a warning) naming the unsupported algorithm instead of returning None.",
+   "line": 207,
+   "verified": true,
+   "context": {
+    "startLine": 204,
+    "code": "\n            hash_utf8 = sha512_utf8\n\n        if hash_utf8 is None:\n            return None\n\n        def KD(s: str, d: str) -> str:\n            return hash_utf8(f\"{s}:{d}\")\n",
+    "language": "python"
+   }
+  },
+  {
+   "id": "module-functions-no-pooling",
+   "nodeId": "api",
+   "severity": "low",
+   "title": "Every requests.get() pays for a new connection",
+   "file": "src/requests/api.py",
+   "lineHint": "70-71",
+   "description": "The module-level helpers create and close a Session per call, so calling requests.get() in a loop opens a new TCP (and TLS) connection each time. Combined with no default timeout, a slow server can also stall each call indefinitely.",
+   "suggestedFix": "Document using a shared Session (with a timeout) for repeated calls; the helpers are fine for one-off requests.",
+   "line": 70,
+   "verified": true,
+   "context": {
+    "startLine": 67,
+    "code": "    # By using the 'with' statement we are sure the session is closed, thus we\n    # avoid leaving sockets open which can trigger a ResourceWarning in some\n    # cases, and look like a memory leak in others.\n    with sessions.Session() as session:\n        return session.request(method=method, url=url, **kwargs)\n\n\ndef get(\n    url: _t.UriType, params: _t.ParamsType = None, **kwargs: Unpack[_t.GetKwargs]",
+    "language": "python"
+   }
+  }
+ ],
+ "walkthrough": [
+  {
+   "step": 1,
+   "nodeId": "docs",
+   "title": "Start with the readme",
+   "explanation": "The readme shows the core API: requests.get with params, headers, auth and .json().",
+   "whatToReadFirst": "README.md"
+  },
+  {
+   "step": 2,
+   "nodeId": "api",
+   "title": "See what requests.get really does",
+   "explanation": "request() opens a Session in a with-block and delegates, which is why sessions are the real engine.",
+   "whatToReadFirst": "src/requests/api.py#request"
+  },
+  {
+   "step": 3,
+   "nodeId": "sessions",
+   "title": "Follow Session.request",
+   "explanation": "It builds a Request, merges session settings, prepares it, sends it through the mounted adapter and resolves redirects.",
+   "whatToReadFirst": "src/requests/sessions.py"
+  },
+  {
+   "step": 4,
+   "nodeId": "models",
+   "title": "Read PreparedRequest",
+   "explanation": "prepare_url, prepare_body and prepare_auth turn user arguments into exact bytes on the wire.",
+   "whatToReadFirst": "src/requests/models.py#prepare_url"
+  },
+  {
+   "step": 5,
+   "nodeId": "auth",
+   "title": "See a full auth handshake",
+   "explanation": "HTTPDigestAuth hooks the response, reads the 401 challenge and resends with a computed header.",
+   "whatToReadFirst": "src/requests/auth.py#build_digest_header"
+  },
+  {
+   "step": 6,
+   "nodeId": "auth",
+   "title": "First contribution: explain unsupported digests",
+   "explanation": "Make build_digest_header raise or warn on unknown algorithms, with a test using a fake challenge.",
+   "whatToReadFirst": "src/requests/auth.py (hash_utf8 is None)"
+  }
+ ],
+ "stats": {
+  "totalFiles": 130,
+  "analyzedFiles": 13,
+  "analyzedBytes": 65539,
+  "importEdges": 13,
+  "groundedEdges": 4
+ },
+ "generatedBy": {
+  "provider": "anthropic",
+  "model": "Claude",
+  "analyzedAt": "2026-11-29T15:31:41.188Z",
+  "note": "Done by Claude (an AI by Anthropic): Claude wrote this analysis from the files RepoLens selected, then RepoLens's pipeline checked every path, import link and line number against the real repo."
+ }
+}

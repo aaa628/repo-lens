@@ -1,0 +1,282 @@
+{
+ "summary": "Fastify is a low-overhead web framework for Node.js. fastify() builds an instance from validated options, wires a find-my-way router, content-type parsers, schema compilers and an encapsulated plugin system (avvio). Each route goes through a fixed lifecycle of hooks (onRequest, preParsing, preValidation, preHandler, preSerialization, onSend, onResponse) and replies are serialized with schema-based fast-json-stringify. Errors are typed codes; logging is Pino.",
+ "techStack": [
+  "JavaScript",
+  "Node.js http/https/http2",
+  "find-my-way",
+  "avvio",
+  "Pino",
+  "Ajv",
+  "fast-json-stringify",
+  "tap/borp"
+ ],
+ "nodes": [
+  {
+   "id": "instance",
+   "label": "Fastify Instance",
+   "layer": "api",
+   "summary": "fastify(options): validates options, sets body limits, proto-poisoning handling and trustProxy, then assembles router, hooks, schemas, plugins and the server.",
+   "files": [
+    "fastify.js",
+    "lib/initial-config-validation.js",
+    "lib/config-validator.js",
+    "lib/symbols.js"
+   ],
+   "keySnippet": {
+    "file": "fastify.js",
+    "code": "function fastify (serverOptions) {\n  const {\n    options,\n    genReqId,\n    logController,\n    hasLogger,\n    initialConfig\n  } = processOptions(serverOptions, defaultRoute, onBadUrl, onMaxParamLength)\n\n  // Default router\n  const router = buildRouting(options.routerOptions)\n\n  // 404 router, used for handling encapsulated 404 handlers\n  const fourOhFour = build404(options)\n",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "routing",
+   "label": "Routing",
+   "layer": "api",
+   "summary": "Route registration and shorthand methods on top of find-my-way, automatic HEAD routes, 404 handling and request dispatch.",
+   "files": [
+    "lib/route.js",
+    "lib/head-route.js",
+    "lib/four-oh-four.js",
+    "lib/handle-request.js"
+   ],
+   "keySnippet": {
+    "file": "lib/route.js",
+    "code": "  function route ({ options, isFastify }) {\n    throwIfAlreadyStarted('Cannot add route!')\n\n    // Since we are mutating/assigning only top level props, it is fine to have a shallow copy using the spread operator\n    const opts = { ...options }\n    opts.isGeneratedHeadRoute = isFastify === true\n\n    const path = opts.url || opts.path || ''\n\n    if (!opts.handler) {\n      throw new FST_ERR_ROUTE_MISSING_HANDLER(opts.method, path)\n    }\n\n    if (opts.errorHandler !== undefined && typeof opts.errorHandler !== 'function') {\n      throw new FST_ERR_ROUTE_HANDLER_NOT_FN(opts.method, path)",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "lifecycle",
+   "label": "Hooks & Lifecycle",
+   "layer": "logic",
+   "summary": "Application and request lifecycle hooks, and the runners that execute them in order with async and callback styles.",
+   "files": [
+    "lib/hooks.js",
+    "lib/wrap-thenable.js"
+   ],
+   "keySnippet": {
+    "file": "lib/hooks.js",
+    "code": "const lifecycleHooks = [\n  'onTimeout',\n  'onRequest',\n  'preParsing',\n  'preValidation',\n  'preSerialization',\n  'preHandler',\n  'onSend',\n  'onResponse',\n  'onError',\n  'onRequestAbort'\n]\nconst supportedHooks = lifecycleHooks.concat(applicationHooks)\nconst {\n  FST_ERR_HOOK_INVALID_TYPE,",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "reply-request",
+   "label": "Request & Reply",
+   "layer": "logic",
+   "summary": "Request wraps the raw message (ids, IP, protocol via trustProxy); Reply sends payloads, sets headers and status, and serializes JSON via schemas.",
+   "files": [
+    "lib/reply.js",
+    "lib/request.js",
+    "lib/context.js",
+    "lib/content-type.js"
+   ],
+   "keySnippet": {
+    "file": "lib/reply.js",
+    "code": "Reply.prototype.send = function (payload) {\n  if (this[kReplyIsRunningOnErrorHook]) {\n    throw new FST_ERR_SEND_INSIDE_ONERR()\n  }\n\n  if (this.sent === true) {\n    const err = new FST_ERR_REP_ALREADY_SENT(this.request.url, this.request.method)\n    this.server[kLogController].replyAlreadySent(err, this.request, this)\n    return this\n  }\n\n  if (this[kReplyIsError] || payload instanceof Error) {\n    this[kReplyIsError] = false\n    onErrorHook(this, payload, onSendHook)\n    return this",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "validation",
+   "label": "Schemas & Validation",
+   "layer": "logic",
+   "summary": "Schema registry and controller, Ajv-based validation of body, query, params and headers, and response serializers.",
+   "files": [
+    "lib/schemas.js",
+    "lib/schema-controller.js",
+    "lib/validation.js",
+    "lib/content-type-parser.js"
+   ],
+   "keySnippet": null
+  },
+  {
+   "id": "server",
+   "label": "HTTP Server",
+   "layer": "data",
+   "summary": "Creates the Node http, https or http2 server, handles listen across addresses, and graceful close.",
+   "files": [
+    "lib/server.js"
+   ],
+   "keySnippet": {
+    "file": "lib/server.js",
+    "code": "function createServer (options, httpHandler) {\n  const server = getServerInstance(options, httpHandler)\n\n  // `this` is the Fastify object\n  function listen (\n    listenOptions = { port: 0, host: 'localhost' },\n    cb = undefined\n  ) {\n    if (typeof cb === 'function') {\n      if (cb.constructor.name === 'AsyncFunction') {\n        FSTWRN003('listen method')\n      }\n\n      listenOptions.cb = cb\n    }",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "errors-logging",
+   "label": "Errors & Logging",
+   "layer": "logic",
+   "summary": "Typed FST_ERR_* error codes, the default error handler and serializer, Pino logger setup and request id generation.",
+   "files": [
+    "lib/errors.js",
+    "lib/error-handler.js",
+    "lib/error-serializer.js",
+    "lib/error-status.js",
+    "lib/logger-factory.js",
+    "lib/logger-pino.js",
+    "lib/log-controller.js",
+    "lib/req-id-gen-factory.js",
+    "lib/warnings.js"
+   ],
+   "keySnippet": {
+    "file": "lib/errors.js",
+    "code": "  FST_ERR_CTP_BODY_TOO_LARGE: createRequestError(\n    'FST_ERR_CTP_BODY_TOO_LARGE',\n    'Request body is too large',\n    413,\n    RangeError\n  ),",
+    "language": "javascript"
+   }
+  },
+  {
+   "id": "plugins",
+   "label": "Plugins & Decorators",
+   "layer": "logic",
+   "summary": "Encapsulation of plugin contexts and decorate/decorateRequest/decorateReply APIs.",
+   "files": [
+    "lib/plugin-utils.js",
+    "lib/plugin-override.js",
+    "lib/decorate.js"
+   ],
+   "keySnippet": null
+  },
+  {
+   "id": "docs",
+   "label": "Docs & Integration",
+   "layer": "config",
+   "summary": "Reference docs and guides, plus an integration test server.",
+   "files": [
+    "docs",
+    "README.md",
+    "integration"
+   ],
+   "keySnippet": null
+  },
+  {
+   "id": "build",
+   "label": "Package & Lint",
+   "layer": "config",
+   "summary": "package.json with dependencies and test scripts, ESLint config.",
+   "files": [
+    "package.json",
+    "eslint.config.js"
+   ],
+   "keySnippet": null
+  }
+ ],
+ "edges": [
+  {
+   "id": "instance->routing",
+   "source": "instance",
+   "target": "routing",
+   "label": "buildRouting",
+   "animated": false
+  },
+  {
+   "id": "instance->lifecycle",
+   "source": "instance",
+   "target": "lifecycle",
+   "label": "hooks",
+   "animated": false
+  },
+  {
+   "id": "instance->server",
+   "source": "instance",
+   "target": "server",
+   "label": "createServer",
+   "animated": false
+  },
+  {
+   "id": "instance->plugins",
+   "source": "instance",
+   "target": "plugins",
+   "label": "avvio plugins",
+   "animated": false
+  },
+  {
+   "id": "instance->errors-logging",
+   "source": "instance",
+   "target": "errors-logging",
+   "label": "logger, errors",
+   "animated": false
+  },
+  {
+   "id": "routing->lifecycle",
+   "source": "routing",
+   "target": "lifecycle",
+   "label": "runs route hooks",
+   "animated": true
+  },
+  {
+   "id": "routing->reply-request",
+   "source": "routing",
+   "target": "reply-request",
+   "label": "builds Request/Reply",
+   "animated": false
+  },
+  {
+   "id": "routing->validation",
+   "source": "routing",
+   "target": "validation",
+   "label": "compiles schemas",
+   "animated": false
+  },
+  {
+   "id": "reply-request->validation",
+   "source": "reply-request",
+   "target": "validation",
+   "label": "serializers",
+   "animated": false
+  },
+  {
+   "id": "server->routing",
+   "source": "server",
+   "target": "routing",
+   "label": "httpHandler",
+   "animated": true
+  }
+ ],
+ "bugs": [],
+ "walkthrough": [
+  {
+   "step": 1,
+   "nodeId": "docs",
+   "title": "Start with the readme benchmark and example",
+   "explanation": "The readme's example registers a route and listens; the docs Reference index lists every concept.",
+   "whatToReadFirst": "README.md"
+  },
+  {
+   "step": 2,
+   "nodeId": "instance",
+   "title": "Read fastify(options)",
+   "explanation": "Options are validated once, then routing, hooks, schemas, the content-type parser and plugins are wired into one instance.",
+   "whatToReadFirst": "fastify.js#fastify"
+  },
+  {
+   "step": 3,
+   "nodeId": "routing",
+   "title": "Follow route registration",
+   "explanation": "route() validates the route options, builds its context and registers it with find-my-way; a HEAD route is added automatically.",
+   "whatToReadFirst": "lib/route.js#route"
+  },
+  {
+   "step": 4,
+   "nodeId": "lifecycle",
+   "title": "Learn the hook order",
+   "explanation": "lifecycleHooks lists the request lifecycle in order; runners execute hooks with async or callback style.",
+   "whatToReadFirst": "lib/hooks.js"
+  },
+  {
+   "step": 5,
+   "nodeId": "reply-request",
+   "title": "See how replies are sent",
+   "explanation": "Reply.send picks a serializer (schema-compiled JSON when available), runs onSend hooks and writes the response.",
+   "whatToReadFirst": "lib/reply.js#send"
+  },
+  {
+   "step": 6,
+   "nodeId": "errors-logging",
+   "title": "First contribution: improve an error message",
+   "explanation": "errors.js lists every FST_ERR code with its message; clarifying one with a test is a gentle first change.",
+   "whatToReadFirst": "lib/errors.js"
+  }
+ ]
+}

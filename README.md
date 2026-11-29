@@ -61,7 +61,7 @@ Ground   lib/analyzer.ts  drop unknown paths, mark import-verified edges, add mi
 
 ## Instant demos
 
-`public/demos/*.json` hold analyses of `pmndrs/zustand`, `expressjs/express`, `shadcn-ui/taxonomy`, `aaa628/ghost-circuit-` and `aaa628/flare-ai`.
+`public/demos/*.json` hold analyses of 15 repos: `pmndrs/zustand`, `expressjs/express`, `shadcn-ui/taxonomy`, `aaa628/ghost-circuit-`, `aaa628/flare-ai`, `axios/axios`, `koajs/koa`, `fastify/fastify`, `sindresorhus/ky`, `pallets/flask`, `psf/requests`, `pallets/click`, `gin-gonic/gin`, `labstack/echo` and `sinatra/sinatra` (the list is `lib/demos.ts`).
 
 **How they were made:** the Stage 3 JSON in `demos-src/` was written by Claude (an AI by Anthropic) in a Claude Code session, from the exact files the pipeline fetched, instead of by a live API call. Stages 1–2 and the grounding pass ran live against GitHub: edge verification, line checks and code snippets are all real. Each demo says this in the inspector footer. To regenerate a demo with the model:
 

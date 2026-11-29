@@ -1,0 +1,238 @@
+{
+ "summary": "Flask is a lightweight WSGI web framework built on Werkzeug and Jinja. The Flask class (split into a sans-IO core and a WSGI layer) holds config, the URL map, blueprints and error handlers; each request runs inside an AppContext that exposes request, session and g, routes the URL and calls the view. A Click-based CLI finds and runs the app; class-based views and a JSON provider round out the core.",
+ "techStack": [
+  "Python",
+  "Werkzeug",
+  "Jinja2",
+  "Click",
+  "itsdangerous",
+  "blinker",
+  "pytest"
+ ],
+ "nodes": [
+  {
+   "id": "wsgi-app",
+   "label": "Flask App (WSGI)",
+   "layer": "api",
+   "summary": "The Flask class users instantiate: default config, request dispatch, error handling, response creation and app.run() for the dev server.",
+   "files": [
+    "src/flask/app.py",
+    "src/flask/__init__.py",
+    "src/flask/__main__.py"
+   ],
+   "keySnippet": {
+    "file": "src/flask/app.py",
+    "code": "    default_config: cabc.Mapping[str, t.Any] = {\n        \"DEBUG\": None,\n        \"TESTING\": False,\n        \"PROPAGATE_EXCEPTIONS\": None,\n        \"SECRET_KEY\": None,\n        \"SECRET_KEY_FALLBACKS\": None,\n        \"PERMANENT_SESSION_LIFETIME\": timedelta(days=31),\n        \"USE_X_SENDFILE\": False,\n        \"TRUSTED_HOSTS\": None,\n        \"SERVER_NAME\": None,",
+    "language": "python"
+   }
+  },
+  {
+   "id": "sansio-app",
+   "label": "Sans-IO App Core",
+   "layer": "logic",
+   "summary": "Framework logic that does not depend on WSGI: URL rule registration, blueprints, error handler lookup and the decorators behind @app.route.",
+   "files": [
+    "src/flask/sansio"
+   ],
+   "keySnippet": {
+    "file": "src/flask/sansio/app.py",
+    "code": "    def register_blueprint(self, blueprint: Blueprint, **options: t.Any) -> None:\n        \"\"\"Register a :class:`~flask.Blueprint` on the application. Keyword\n        arguments passed to this method will override the defaults set on the\n        blueprint.\n\n        Calls the blueprint's :meth:`~flask.Blueprint.register` method after\n        recording the blueprint in the application's :attr:`blueprints`.\n\n        :param blueprint: The blueprint to register.\n        :param url_prefix: Blueprint routes will be prefixed with this.",
+    "language": "python"
+   }
+  },
+  {
+   "id": "context",
+   "label": "App & Request Context",
+   "layer": "logic",
+   "summary": "AppContext pushed per request (and for CLI commands): exposes request, session and g through context variables, runs routing on push and teardown on pop.",
+   "files": [
+    "src/flask/ctx.py",
+    "src/flask/globals.py"
+   ],
+   "keySnippet": {
+    "file": "src/flask/ctx.py",
+    "code": "    def push(self) -> None:\n        \"\"\"Push this context so that it is the active context. If this is a\n        request context, calls :meth:`match_request` to perform routing with\n        the context active.\n\n        Typically, this is not used directly. Instead, use a ``with`` block\n        to manage the context.\n\n        In some situations, such as streaming or testing, the context may be\n        pushed multiple times. It will only trigger matching and signals if it\n        is not currently pushed.\n        \"\"\"\n        self._push_count += 1",
+    "language": "python"
+   }
+  },
+  {
+   "id": "views",
+   "label": "Class-based Views",
+   "layer": "api",
+   "summary": "View and MethodView: turn a class into a view function, dispatching to get/post/... by HTTP method.",
+   "files": [
+    "src/flask/views.py"
+   ],
+   "keySnippet": {
+    "file": "src/flask/views.py",
+    "code": "    def dispatch_request(self, **kwargs: t.Any) -> ft.ResponseReturnValue:\n        meth = getattr(self, request.method.lower(), None)\n\n        # If the request method is HEAD and we don't have a handler for it\n        # retry with GET.\n        if meth is None and request.method == \"HEAD\":\n            meth = getattr(self, \"get\", None)\n\n        assert meth is not None, f\"Unimplemented method {request.method!r}\"\n        return current_app.ensure_sync(meth)(**kwargs)  # type: ignore[no-any-return]",
+    "language": "python"
+   }
+  },
+  {
+   "id": "json",
+   "label": "JSON Provider",
+   "layer": "logic",
+   "summary": "dumps/loads and jsonify, delegating to the app's JSON provider so apps can swap serializers.",
+   "files": [
+    "src/flask/json"
+   ],
+   "keySnippet": {
+    "file": "src/flask/json/__init__.py",
+    "code": "def jsonify(*args: t.Any, **kwargs: t.Any) -> Response:\n    \"\"\"Serialize the given arguments as JSON, and return a\n    :class:`~flask.Response` object with the ``application/json``\n    mimetype. A dict or list returned from a view will be converted to a\n    JSON response automatically without needing to call this.\n\n    This requires an active app context, and calls\n    :meth:`app.json.response() <flask.json.provider.JSONProvider.response>`.\n\n    In debug mode, the output is formatted with indentation to make it\n    easier to read. This may also be controlled by the provider.\n\n    Either positional or keyword arguments can be given, not both.",
+    "language": "python"
+   }
+  },
+  {
+   "id": "cli",
+   "label": "Flask CLI",
+   "layer": "frontend",
+   "summary": "The `flask` command: locates the app from --app or FLASK_APP, loads .env files and provides run, shell and routes.",
+   "files": [
+    "src/flask/cli.py"
+   ],
+   "keySnippet": {
+    "file": "src/flask/cli.py",
+    "code": "def find_best_app(module: ModuleType) -> Flask:\n    \"\"\"Given a module instance this tries to find the best possible\n    application in the module or raises an exception.\n    \"\"\"\n    from . import Flask\n\n    # Search for the most common names first.\n    for attr_name in (\"app\", \"application\"):\n        app = getattr(module, attr_name, None)\n\n        if isinstance(app, Flask):\n            return app\n\n    # Otherwise find the only object that is a Flask instance.\n    matches = [v for v in module.__dict__.values() if isinstance(v, Flask)]",
+    "language": "python"
+   }
+  },
+  {
+   "id": "examples",
+   "label": "Examples",
+   "layer": "frontend",
+   "summary": "The tutorial app plus JavaScript and Celery examples.",
+   "files": [
+    "examples"
+   ],
+   "keySnippet": null
+  },
+  {
+   "id": "docs",
+   "label": "Docs",
+   "layer": "config",
+   "summary": "Sphinx docs: quickstart, CLI, deployment and API reference.",
+   "files": [
+    "docs",
+    "README.md"
+   ],
+   "keySnippet": null
+  },
+  {
+   "id": "build",
+   "label": "Packaging & Tooling",
+   "layer": "config",
+   "summary": "pyproject with dependencies and the `flask` script entry point, pre-commit and devcontainer config.",
+   "files": [
+    "pyproject.toml",
+    ".pre-commit-config.yaml",
+    ".devcontainer"
+   ],
+   "keySnippet": {
+    "file": "pyproject.toml",
+    "code": "dependencies = [\n    \"blinker>=1.9.0\",\n    \"click>=8.1.3\",\n    \"itsdangerous>=2.2.0\",\n    \"jinja2>=3.1.2\",\n    \"markupsafe>=2.1.1\",\n    \"werkzeug>=3.1.0\",\n]",
+    "language": "toml"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "wsgi-app->sansio-app",
+   "source": "wsgi-app",
+   "target": "sansio-app",
+   "label": "subclasses App",
+   "animated": false
+  },
+  {
+   "id": "wsgi-app->context",
+   "source": "wsgi-app",
+   "target": "context",
+   "label": "pushes per request",
+   "animated": true
+  },
+  {
+   "id": "wsgi-app->json",
+   "source": "wsgi-app",
+   "target": "json",
+   "label": "json provider",
+   "animated": false
+  },
+  {
+   "id": "views->context",
+   "source": "views",
+   "target": "context",
+   "label": "request, current_app",
+   "animated": false
+  },
+  {
+   "id": "cli->wsgi-app",
+   "source": "cli",
+   "target": "wsgi-app",
+   "label": "locates & runs app",
+   "animated": true
+  },
+  {
+   "id": "examples->wsgi-app",
+   "source": "examples",
+   "target": "wsgi-app",
+   "label": "uses Flask",
+   "animated": false
+  }
+ ],
+ "bugs": [
+  {
+   "id": "assert-405",
+   "nodeId": "views",
+   "severity": "low",
+   "title": "Unsupported methods rely on assert, which -O removes",
+   "file": "src/flask/views.py",
+   "lineHint": "190",
+   "description": "MethodView.dispatch_request uses `assert meth is not None` when the class has no handler for the request method. Under `python -O` assertions are stripped, so meth is None and the next line raises TypeError, turning what should be a clean error into a 500 with a confusing traceback.",
+   "suggestedFix": "Raise explicitly instead: `if meth is None: raise MethodNotAllowed()` (werkzeug.exceptions), which also gives clients the correct 405."
+  }
+ ],
+ "walkthrough": [
+  {
+   "step": 1,
+   "nodeId": "docs",
+   "title": "Start with the readme",
+   "explanation": "The readme's hello-world shows the whole model: create Flask(__name__), decorate a function with @app.route, run with `flask run`.",
+   "whatToReadFirst": "README.md"
+  },
+  {
+   "step": 2,
+   "nodeId": "wsgi-app",
+   "title": "Look at the Flask class",
+   "explanation": "default_config lists every built-in setting. The WSGI half of the class handles dispatch, errors and responses.",
+   "whatToReadFirst": "src/flask/app.py (default_config)"
+  },
+  {
+   "step": 3,
+   "nodeId": "sansio-app",
+   "title": "See how routes are registered",
+   "explanation": "@app.route and register_blueprint live in the sans-IO core, which has no WSGI dependency.",
+   "whatToReadFirst": "src/flask/sansio/app.py"
+  },
+  {
+   "step": 4,
+   "nodeId": "context",
+   "title": "Understand request and g",
+   "explanation": "Every request pushes an AppContext; request, session and g are context-local proxies that only work while it is pushed.",
+   "whatToReadFirst": "src/flask/ctx.py#push"
+  },
+  {
+   "step": 5,
+   "nodeId": "cli",
+   "title": "Find how `flask run` locates your app",
+   "explanation": "find_best_app and locate_app import the module named by --app and pick the Flask instance or factory.",
+   "whatToReadFirst": "src/flask/cli.py#find_best_app"
+  },
+  {
+   "step": 6,
+   "nodeId": "views",
+   "title": "First contribution: return 405 without assert",
+   "explanation": "Replace the assert in MethodView.dispatch_request with an explicit MethodNotAllowed and add a test that runs under -O.",
+   "whatToReadFirst": "src/flask/views.py#dispatch_request"
+  }
+ ]
+}
