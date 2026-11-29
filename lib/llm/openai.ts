@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import { zodTextFormat } from "openai/helpers/zod";
+import { zodResponseFormat } from "openai/helpers/zod";
 import { LlmAnalysisSchema, type LlmAnalysis } from "../types";
 import type { SynthesisInput, SynthesisProgress } from "./index";
 
@@ -16,14 +16,15 @@ export async function synthesizeWithOpenAI(
 
   let response;
   try {
-    response = await client.responses.parse(
+    // Chat Completions, not the Responses API, so any OpenAI-compatible server (e.g. NVIDIA via OPENAI_BASE_URL) works too.
+    response = await client.chat.completions.parse(
       {
         model,
-        input: [
+        messages: [
           { role: "system", content: input.system },
           { role: "user", content: input.user },
         ],
-        text: { format: zodTextFormat(LlmAnalysisSchema, "repo_analysis") },
+        response_format: zodResponseFormat(LlmAnalysisSchema, "repo_analysis"),
       },
       { signal },
     );
@@ -34,6 +35,7 @@ export async function synthesizeWithOpenAI(
     throw err;
   }
 
-  if (!response.output_parsed) throw new Error("The model returned output that didn't match the analysis schema.");
-  return { analysis: response.output_parsed, model: response.model };
+  const parsed = response.choices[0]?.message.parsed;
+  if (!parsed) throw new Error("The model returned output that didn't match the analysis schema.");
+  return { analysis: parsed, model: response.model };
 }

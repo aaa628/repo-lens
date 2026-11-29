@@ -25,7 +25,7 @@ const STAGES = [
   {
     title: "Synthesize",
     body: [
-      "The model receives the directory outline, the import graph, exported symbols, the top external packages and the selected files with line numbers. It must answer with JSON that matches a fixed schema: 5–12 modules, the links between them, up to about 8 findings, and a 5–7 step tour. Claude is the default model; OpenAI or Gemini can be used instead.",
+      "The model receives the directory outline, the import graph, exported symbols, the top external packages and the selected files with line numbers. It must answer with JSON that matches a fixed schema: 5–12 modules, the links between them, up to about 8 findings, and a 5–7 step tour. Claude is the default model; OpenAI, Gemini or any OpenAI-compatible API (such as NVIDIA's) can be used instead.",
     ],
   },
   {

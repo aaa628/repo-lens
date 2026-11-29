@@ -38,6 +38,7 @@ Old links (`/?demo=…`, `/?repo=…`) redirect to `/analyze`.
 | `ANTHROPIC_MODEL` | `claude-opus-5-5` | Model for Stage 3 |
 | `ANTHROPIC_EFFORT` | `medium` | `low` … `max`; higher effort is slower but more thorough |
 | `OPENAI_API_KEY` / `OPENAI_MODEL` | – / `gpt-5` | Used when `LLM_PROVIDER=openai` |
+| `OPENAI_BASE_URL` | OpenAI | Point the `openai` provider at any OpenAI-compatible API, e.g. NVIDIA `https://integrate.api.nvidia.com/v1` |
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | – / `gemini-flash-latest` | Used when `LLM_PROVIDER=gemini` |
 | `GITHUB_TOKEN` | – | Raises the GitHub limit from 60 to 5,000 req/h. Each analysis makes 2 API calls (raw file downloads don't count against it). |
 | `URL` | – | Public site URL for the social preview image. Netlify sets it; Vercel needs nothing. |
@@ -53,7 +54,7 @@ Ground   lib/analyzer.ts  drop unknown paths, mark import-verified edges, add mi
 ```
 
 - **File selection** scores manifests, READMEs, entry points, API routes, data-layer files and core `src/` code. It then makes two passes: first the best file from each area of the codebase (`lib/`, `prisma/`, `app/api`, …), then the remaining budget by score. Per-directory and per-area caps keep one big folder (or `examples/`) from crowding out the data layer.
-- **Structured output**: Anthropic uses `client.beta.messages.stream` with `betaZodOutputFormat(LlmAnalysisSchema)`, so the response is validated against the schema in `lib/types.ts`. Server-side refusal fallbacks are on (`fallbacks: "default"`). OpenAI uses `responses.parse` with `zodTextFormat`. Gemini is called with plain `fetch` on its native `generateContent` API, passing `z.toJSONSchema(LlmAnalysisSchema)` as `responseJsonSchema` and validating the reply with zod. Optional fields are `.nullable()` so one schema satisfies every provider's strict mode.
+- **Structured output**: Anthropic uses `client.beta.messages.stream` with `betaZodOutputFormat(LlmAnalysisSchema)`, so the response is validated against the schema in `lib/types.ts`. Server-side refusal fallbacks are on (`fallbacks: "default"`). OpenAI uses Chat Completions `parse` with `zodResponseFormat`, so any OpenAI-compatible server (set `OPENAI_BASE_URL`) works. Gemini is called with plain `fetch` on its native `generateContent` API, passing `z.toJSONSchema(LlmAnalysisSchema)` as `responseJsonSchema` and validating the reply with zod. Optional fields are `.nullable()` so one schema satisfies every provider's strict mode.
 - **Grounding** is shown in the UI. Import-verified edges are drawn as solid white lines with a ✓ in the inspector; inferred runtime edges are dashed grey. Every bug's code context comes from the fetched file, not from the model. Findings that cite files outside the repo are dropped.
 - An in-memory cache returns repeat analyses of the same repo (per server instance, 1 h, at most 200 repos) instantly.
 - In production each visitor (by IP) can start 5 live analyses an hour (`lib/rateLimit.ts`); cached results and demos don't count. The count is per server instance, so treat it as a speed bump, not a hard cap.
